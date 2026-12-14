@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>工业调色系统 v10 - 双区取色</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#0d1220;color:#e8ecf5;min-height:100vh;padding-bottom:40px}
+.header{background:linear-gradient(135deg,#1e6fd9,#3b9dff);padding:13px;text-align:center;font-size:16px;font-weight:700;letter-spacing:2px;position:sticky;top:0;z-index:20}
+.wrap{padding:12px}
+.card{background:#1a2233;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+.label{font-size:12px;color:#8fa3c8;margin-bottom:8px}
+
+/* ===== 双区取景 ===== */
+.dual{display:flex;gap:8px;position:relative}
+.zone{flex:1;position:relative;height:200px;border-radius:12px;overflow:hidden;background:#000}
+.zone video{width:100%;height:100%;object-fit:cover}
+.ring{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+width:52px;height:52px;border-radius:50%;pointer-events:none}
+.ring::after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+width:14px;height:14px;background:rgba(255,255,255,.8);border-radius:50%}
+.ringL{border:3px solid #00d4ff}
+.ringR{border:3px solid #00ff88}
+.zTag{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:11px;
+color:#fff;text-shadow:0 1px 4px #000;font-weight:700}
+.zHex{position:absolute;top:8px;left:0;right:0;text-align:center;font-size:10px;
+color:#7fd4ff;text-shadow:0 1px 4px #000;font-variant-numeric:tabular-nums}
+.swap{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:5;
+width:34px;height:34px;border-radius:50%;background:#3b9dff;border:2px solid #fff;
+display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700}
+
+.btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
+button{border:none;border-radius:10px;padding:12px;font-size:13px;font-weight:700;color:#fff}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.45}
+.b1{background:#ff6b35}.b2{background:#ff8c42}.b3{background:#3b9dff}
+.b4{background:#29b6f6}.b5{background:#ffa726}.b6{background:#ef5350}
+.b7{background:#26a69a}
+
+/* ===== 色差 ===== */
+.delta{font-size:17px;font-weight:700;margin-bottom:8px}
+.delta span{color:#ff5f5f}
+.bar{height:12px;background:#2a3550;border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff4d4d,#ff2020);transition:width .2s}
+
+/* ===== 滑块 ===== */
+.sl{margin-bottom:16px}
+.slTop{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.slTop span{font-size:14px;font-weight:700}
+.slTop b{font-size:15px;color:#7fd4ff;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:8px;-webkit-appearance:none;background:#2a3550;border-radius:4px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#3b9dff;border:2px solid #fff}
+.pbar{height:14px;background:#2a3550;border-radius:4px;overflow:hidden;margin-top:6px}
+.pbar i{display:block;height:100%;width:0;transition:width .15s}
+
+.result{font-size:14px;line-height:2.1;color:#b8c7e0}
+.result em{color:#7fd4ff;font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}
+.hint{font-size:11px;color:#ff9800;line-height:1.7;margin-top:10px}
+.lock{position:absolute;top:8px;right:8px;font-size:10px;background:rgba(0,0,0,.6);
+padding:3px 8px;border-radius:20px;color:#ffd93d;display:none}
+</style>
+</head>
+<body>
+<div class="header">工业调色系统 v10</div>
+<div class="wrap">
+
+  <!-- 双区取景 -->
+  <div class="card">
+    <div class="label">左：样板区（目标色） 右：调色区（当前色）</div>
+    <div class="dual">
+      <div class="zone">
+        <video id="vL" autoplay playsinline muted></video>
+        <div class="ring ringL"></div>
+        <div class="zTag">样板区</div>
+        <div class="zHex" id="hexL">--</div>
+        <div class="lock" id="lockL">已锁定</div>
+      </div>
+      <div class="zone">
+        <video id="vR" autoplay playsinline muted></video>
+        <div class="ring ringR"></div>
+        <div class="zTag">调色区</div>
+        <div class="zHex" id="hexR">--</div>
+        <div class="lock" id="lockR">已锁定</div>
+      </div>
+      <div class="swap" onclick="swapZone()">⇄</div>
+    </div>
+
+    <div class="btns">
+      <button class="b3" id="btnStart" onclick="startCam()">开启摄像头</button>
+      <button class="b6" id="btnStop" onclick="stopCam()" disabled>关闭</button>
+      <button class="b7" id="btnAuto" onclick="toggleAuto()" disabled>自动：开</button>
+    </div>
+    <div class="btns">
+      <button class="b1" onclick="pick('L')" disabled id="pL">锁定样板</button>
+      <button class="b2" onclick="pick('R')" disabled id="pR">锁定调色</button>
+      <button class="b4" onclick="unlock()">解除锁定</button>
+    </div>
+    <div class="hint">操作：把样板放左侧、色浆桶放右侧，各自对准圆环。中间 ⇄ 可交换左右画面。锁定后该侧不再刷新，便于稳定读数。</div>
+  </div>
+
+  <!-- 色差 -->
+  <div class="card">
+    <div class="delta">色差 ΔE: <span id="de">0.00</span></div>
+    <div class="bar"><i id="debar"></i></div>
+  </div>
+
+  <!-- 滑块 -->
+  <div class="card">
+    <div class="sl">
+      <div class="slTop"><span style="color:#ff6b6b">加大红</span><b id="rv">0.00%</b></div>
+      <input type="range" id="r" min="0" max="100" value="0" oninput="update()">
+      <div class="pbar"><i id="rb" style="background:#ff6b6b"></i></div>
+    </div>
+    <div class="sl">
+      <div class="slTop"><span style="color:#ffd93d">加中黄</span><b id="yv">0.00%</b></div>
+      <input type="range" id="y" min="0" max="100" value="0" oninput="update()">
+      <div class="pbar"><i id="yb" style="background:#ffd93d"></i></div>
+    </div>
+    <div class="sl">
+      <div class="slTop"><span style="color:#aab4c8">加炭黑</span><b id="kv">0.00%</b></div>
+      <input type="range" id="k" min="0" max="100" value="0" oninput="update()">
+      <div class="pbar"><i id="kb" style="background:#8a97ad"></i></div>
+    </div>
+    <div class="sl" style="margin-bottom:0">
+      <div class="slTop"><span style="color:#fff">加白基</span><b id="wv">100.00%</b></div>
+      <input type="range" id="w" min="0" max="100" value="100" oninput="update()">
+      <div class="pbar"><i id="wb" style="background:#fff"></i></div>
+    </div>
+  </div>
+
+  <!-- 配方 -->
+  <div class="card">
+    <div class="label">实时配方</div>
+    <div class="result" id="out"></div>
+  </div>
+
+  <div class="btns" style="grid-template-columns:1fr 1fr">
+    <button class="b1" onclick="autoMatch()">按样板自动配色</button>
+    <button class="b3" onclick="reset()">重置</button>
+  </div>
+  <div class="btns" style="grid-template-columns:1fr 1fr;margin-top:8px">
+    <button class="b5" onclick="save()">保存配方</button>
+    <button class="b6" onclick="clearAll()">清空记录</button>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <div class="label">已保存配方</div>
+    <div class="result" id="list">暂无记录</div>
+  </div>
+
+</div>
+
+<canvas id="cL" style="display:none"></canvas>
+<canvas id="cR" style="display:none"></canvas>
+
+<script>
+const $=id=>document.getElementById(id);
+const ids=['r','y','k','w'];
+let sL=null,sR=null,autoOn=true,lockL=false,lockR=false,swapped=false,raf=null;
+
+/* ===== 双摄像头 ===== */
+async function startCam(){
+  if(!navigator.mediaDevices?.getUserMedia){
+    alert('浏览器不支持摄像头，请用 Chrome/Safari 并确认 HTTPS');return;
+  }
+  try{
+    // 主摄像头（后置）
+    sL=await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:'environment',width:{ideal:640},height:{ideal:480}},audio:false});
+    $('vL').srcObject=sL;
+    // 第二个流用于右侧（部分设备支持多路，不支持则复用同一路）
+    try{
+      sR=await navigator.mediaDevices.getUserMedia({
+        video:{facingMode:'environment',width:{ideal:640},height:{ideal:480}},audio:false});
+      $('vR').srcObject=sR;
+    }catch(e){
+      // 设备不支持双路，右侧复用左侧画面
+      $('vR').srcObject=sL;
+    }
+    $('btnStart').disabled=true;
+    $('btnStop').disabled=false;
+    $('btnAuto').disabled=false;
+    ['pL','pR'].forEach(i=>$(i).disabled=false);
+    loop();
+  }catch(e){
+    alert('摄像头开启失败：'+e.message+'\n请检查权限');
+  }
+}
+function stopCam(){
+  [sL,sR].forEach(s=>s&&s.getTracks().forEach(t=>t.stop()));
+  sL=sR=null;
+  if(raf)cancelAnimationFrame(raf);
+  $('vL').srcObject=null;$('vR').srcObject=null;
+  $('btnStart').disabled=false;$('btnStop').disabled=true;$('btnAuto').disabled=true;
+  ['pL','pR'].forEach(i=>$(i).disabled=true);
+}
+function toggleAuto(){
+  autoOn=!autoOn;
+  $('btnAuto').textContent='自动：'+(autoOn?'开':'关');
+  $('btnAuto').className=autoOn?'b7':'b6';
+}
+function swapZone(){
+  swapped=!swapped;
+  const a=$('vL').srcObject,b=$('vR').srcObject;
+  $('vL').srcObject=b;$('vR').srcObject=a;
+}
+function pick(side){
+  if(side==='L'){lockL=true;$('lockL').style.display='block';}
+  else{lockR=true;$('lockR').style.display='block';}
+}
+function unlock(){
+  lockL=lockR=false;
+  $('lockL').style.display='none';$('lockR').style.display='none';
+}
+
+/* ===== 取色 ===== */
+function grab(video,canvas){
+  if(!video.videoWidth)return null;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+  ctx.drawImage(video,0,0,canvas.width,canvas.height);
+  const cx=canvas.width/2,cy=canvas.height/2,s=18;
+  const d=ctx.getImageData(cx-s/2,cy-s/2,s,s).data;
+  let R=0,G=0,B=0,n=d.length/4;
+  for(let i=0;i<d.length;i+=4){R+=d[i];G+=d[i+1];B+=d[i+2];}
+  return[Math.round(R/n),Math.round(G/n),Math.round(B/n)];
+}
+const toHex=c=>'#'+c.map(x=>x.toString(16).padStart(2,'0')).join('');
+
+function loop(){
+  if(autoOn){
+    if(!lockL){
+      const c=grab($('vL'),$('cL'));
+      if(c){const h=toHex(c);$('hexL').textContent=h.toUpperCase();$('hexL').dataset.c=h;}
+    }
+    if(!lockR){
+      const c=grab($('vR'),$('cR'));
+      if(c){const h=toHex(c);$('hexR').textContent=h.toUpperCase();$('hexR').dataset.c=h;}
+    }
+    calcDE();
+  }
+  raf=requestAnimationFrame(loop);
+}
+
+/* ===== 色彩 ===== */
+const hex2rgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+function rgb2lab(r,g,b){
+  r/=255;g/=255;b/=255;
+  r=r>0.04045?Math.pow((r+0.055)/1.055,2.4):r/12.92;
+  g=g>0.04045?Math.pow((g+0.055)/1.055,2.4):g/12.92;
+  b=b>0.04045?Math.pow((b+0.055)/1.055,2.4):b/12.92;
+  let x=(r*0.4124+g*0.3576+b*0.1805)/0.95047;
+  let y=(r*0.2126+g*0.7152+b*0.0722);
+  let z=(r*0.0193+g*0.1192+b*0.9505)/1.08883;
+  const f=t=>t>0.008856?Math.pow(t,1/3):7.787*t+16/116;
+  x=f(x);y=f(y);z=f(z);
+  return[116*y-16,500*(x-y),200*(y-z)];
+}
+function deltaE(a,b){
+  const A=rgb2lab(...hex2rgb(a)),B=rgb2lab(...hex2rgb(b));
+  return Math.sqrt((A[0]-B[0])**2+(A[1]-B[1])**2+(A[2]-B[2])**2);
+}
+function calcDE(){
+  const a=$('hexL').dataset.c,b=$('hexR').dataset.c;
+  if(!a||!b)return;
+  const de=deltaE(a,b);
+  $('de').textContent=de.toFixed(2);
+  $('de').style.color=de<3?'#4caf50':de<10?'#ffa726':'#ff5f5f';
+  $('debar').style.width=Math.min(100,de)+'%';
+}
+
+/* ===== 滑块 ===== */
+function update(){
+  const v={};ids.forEach(i=>v[i]=+$[i].value);
+  const tot=v.r+v.y+v.k+v.w||1;
+  const p={};ids.forEach(i=>p[i]=v[i]/tot*100);
+  ids.forEach(i=>{
+    $(i+'v').textContent=p[i].toFixed(2)+'%';
+    $(i+'b').style.width=p[i]+'%';
+  });
+  $('out').innerHTML=
+   '大红: <em>'+p.r.toFixed(2)+'%</em> ('+v.r+'份) '+
+   '中黄: <em>'+p.y.toFixed(2)+'%</em> ('+v.y+'份) '+
+   '炭黑: <em>'+p.k.toFixed(2)+'%</em> ('+v.k+'份) '+
+   '白基: <em>'+p.w.toFixed(2)+'%</em> ('+v.w+'份) '+
+   '总份数: <em>'+tot+'</em>';
+}
+function autoMatch(){
+  const t=$('hexL').dataset.c;
+  if(!t){alert('请先取样板色');return;}
+  const[r,g,b]=hex2rgb(t);
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+  $('k').value=Math.round((1-mx/255)*100);
+  $('w').value=Math.round(mn/255*60);
+  $('r').value=r>g&&r>b?Math.round((r-mn)/(mx-mn||1)*100):Math.round((r-mn)/(mx-mn||1)*80);
+  $('y').value=g>=r&&g>=b?Math.round((g-mn)/(mx-mn||1)*100):Math.round((g-mn)/(mx-mn||1)*80);
+  update();
+}
+function reset(){ids.forEach(i=>$[i].value=0);$('w').value=100;update()}
+function save(){
+  const d=JSON.parse(localStorage.getItem('pf10')||'[]');
+  d.unshift({t:($('hexL').dataset.c||'#000000').toUpperCase(),
+  r:$('r').value,y:$('y').value,k:$('k').value,w:$('w').value,
+  de:$('de').textContent,d:new Date().toLocaleString('zh-CN')});
+  localStorage.setItem('pf10',JSON.stringify(d.slice(0,20)));show();
+}
+function clearAll(){localStorage.removeItem('pf10');show()}
+function show(){
+  const d=JSON.parse(localStorage.getItem('pf10')||'[]');
+  $('list').innerHTML=d.length?d.map((x,i)=>
+   (i+1)+'. 样板<em>'+x.t+'</em> ΔE='+x.de+'  红'+x.r+' 黄'+x.y+' 黑'+x.k+' 白'+x.w+'   '+x.d+'<hr>').join(''):'暂无记录';
+}
+update();show();
+</script>
+</body>
+</html>
