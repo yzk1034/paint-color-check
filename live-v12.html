@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>工业调色系统 v12</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#0d1220;color:#e8ecf5;min-height:100vh;padding-bottom:40px}
+.header{background:linear-gradient(135deg,#1e6fd9,#3b9dff);padding:13px;text-align:center;font-size:16px;font-weight:700;letter-spacing:2px;position:sticky;top:0;z-index:20}
+.wrap{padding:12px}
+.card{background:#1a2233;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+.label{font-size:12px;color:#8fa3c8;margin-bottom:8px}
+
+/* 实时颜色对比 */
+.liveRow{display:flex;gap:10px}
+.liveBox{flex:1;text-align:center}
+.liveSw{height:64px;border-radius:10px;border:2px solid rgba(255,255,255,.2);transition:background .15s}
+.liveBox p{font-size:11px;color:#8fa3c8;margin-top:6px}
+.liveBox b{display:block;font-size:13px;color:#fff;font-variant-numeric:tabular-nums;margin-top:2px}
+
+/* 缺色提示 */
+.miss{margin-top:12px;background:#141b2b;border-radius:10px;padding:12px;border:1px solid #2a3550}
+.miss h4{font-size:13px;color:#ffd93d;margin-bottom:8px}
+.missTags{display:flex;flex-wrap:wrap;gap:8px}
+.tag{padding:6px 12px;border-radius:20px;font-size:13px;font-weight:700}
+.tag.add{background:#2e7d32;color:#fff}
+.tag.cut{background:#c62828;color:#fff}
+.tag.ok{background:#37474f;color:#b0bec5}
+
+/* 摄像头 */
+.camBox{position:relative;width:100%;height:280px;border-radius:12px;overflow:hidden;background:#000}
+#video{width:100%;height:100%;object-fit:cover}
+.box{position:absolute;top:50%;transform:translate(-50%,-50%);width:88px;height:88px;border-radius:14px;pointer-events:none;display:flex;align-items:center;justify-content:center}
+.boxL{border:3px solid #00d4ff;box-shadow:0 0 12px rgba(0,212,255,.6)}
+.boxR{border:3px solid #00ff88;box-shadow:0 0 12px rgba(0,255,136,.6)}
+.box::after{content:'';width:16px;height:16px;border-radius:50%;background:rgba(255,255,255,.75)}
+.bTag{position:absolute;bottom:-22px;left:50%;transform:translateX(-50%);font-size:11px;color:#fff;text-shadow:0 1px 4px #000;font-weight:700;white-space:nowrap}
+.bHex{position:absolute;top:-20px;left:50%;transform:translateX(-50%);font-size:10px;color:#7fd4ff;text-shadow:0 1px 4px #000;white-space:nowrap;font-variant-numeric:tabular-nums}
+.divider{position:absolute;top:0;bottom:0;width:2px;background:rgba(255,255,255,.35);transform:translateX(-50%);pointer-events:none}
+.lock{position:absolute;top:-20px;right:0;font-size:9px;background:rgba(0,0,0,.65);padding:2px 7px;border-radius:20px;color:#ffd93d;display:none}
+
+.btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
+button{border:none;border-radius:10px;padding:12px;font-size:13px;font-weight:700;color:#fff}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.45}
+.b1{background:#ff6b35}.b2{background:#ff8c42}.b3{background:#3b9dff}
+.b4{background:#29b6f6}.b5{background:#ffa726}.b6{background:#ef5350}.b7{background:#26a69a}
+
+.posRow{display:flex;align-items:center;gap:10px;margin-top:12px}
+.posRow span{font-size:12px;color:#8fa3c8;width:70px;flex-shrink:0}
+.posRow input{flex:1}
+input[type=range]{height:8px;-webkit-appearance:none;background:#2a3550;border-radius:4px;outline:none;width:100%}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#3b9dff;border:2px solid #fff}
+
+.delta{font-size:17px;font-weight:700;margin-bottom:8px}
+.delta span{color:#ff5f5f}
+.bar{height:12px;background:#2a3550;border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff4d4d,#ff2020);transition:width .2s}
+
+.sl{margin-bottom:16px}
+.slTop{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.slTop span{font-size:14px;font-weight:700}
+.slTop b{font-size:16px;color:#7fd4ff;font-variant-numeric:tabular-nums;min-width:52px;text-align:right}
+.pbar{height:14px;background:#2a3550;border-radius:4px;overflow:hidden;margin-top:6px}
+.pbar i{display:block;height:100%;width:0;transition:width .1s}
+
+.result{font-size:14px;line-height:2.1;color:#b8c7e0}
+.result em{color:#7fd4ff;font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}
+.hint{font-size:11px;color:#ff9800;line-height:1.7;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="header">工业调色系统 v12</div>
+<div class="wrap">
+
+  <!-- 实时颜色 -->
+  <div class="card">
+    <div class="label">实时颜色对比</div>
+    <div class="liveRow">
+      <div class="liveBox">
+        <div class="liveSw" id="swL"></div>
+        <p>样板色<b id="txtL">--</b></p>
+      </div>
+      <div class="liveBox">
+        <div class="liveSw" id="swR"></div>
+        <p>调色色<b id="txtR">--</b></p>
+      </div>
+    </div>
+    <div class="miss">
+      <h4>缺色分析（实时）</h4>
+      <div class="missTags" id="miss"><span class="tag ok">等待取色…</span></div>
+    </div>
+  </div>
+
+  <!-- 摄像头 -->
+  <div class="card">
+    <div class="label">单摄像头 · 左框样板 · 右框调色</div>
+    <div class="camBox" id="camBox">
+      <video id="video" autoplay playsinline muted></video>
+      <div class="divider" id="divider"></div>
+      <div class="box boxL" id="boxL">
+        <div class="bTag">样板区</div>
+        <div class="bHex" id="hexL">--</div>
+        <div class="lock" id="lockL">已锁定</div>
+      </div>
+      <div class="box boxR" id="boxR">
+        <div class="bTag">调色区</div>
+        <div class="bHex" id="hexR">--</div>
+        <div class="lock" id="lockR">已锁定</div>
+      </div>
+    </div>
+    <div class="btns">
+      <button class="b3" id="btnStart" onclick="startCam()">开启摄像头</button>
+      <button class="b6" id="btnStop" onclick="stopCam()" disabled>关闭</button>
+      <button class="b7" id="btnAuto" onclick="toggleAuto()" disabled>自动：开</button>
+    </div>
+    <div class="btns">
+      <button class="b1" onclick="pick('L')" disabled id="pL">锁定样板</button>
+      <button class="b2" onclick="pick('R')" disabled id="pR">锁定调色</button>
+      <button class="b4" onclick="unlock()" disabled id="pU">解除锁定</button>
+    </div>
+    <div class="posRow"><span>样板框位置</span><input type="range" id="posL" min="5" max="95" value="25" oninput="moveBox()"></div>
+    <div class="posRow"><span>调色框位置</span><input type="range" id="posR" min="5" max="95" value="75" oninput="moveBox()"></div>
+  </div>
+
+  <div class="card">
+    <div class="delta">色差 ΔE: <span id="de">0.00</span></div>
+    <div class="bar"><i id="debar"></i></div>
+  </div>
+
+  <!-- 滑块：0-100 整数 -->
+  <div class="card">
+    <div class="sl">
+      <div class="slTop"><span style="color:#ff6b6b">加大红</span><b id="rv">0%</b></div>
+      <input type="range" id="r" min="0" max="100" step="1" value="0" oninput="update()">
+      <div class="pbar"><i id="rb" style="background:#ff6b6b"></i></div>
+    </div>
+    <div class="sl">
+      <div class="slTop"><span style="color:#ffd93d">加中黄</span><b id="yv">0%</b></div>
+      <input type="range" id="y" min="0" max="100" step="1" value="0" oninput="update()">
+      <div class="pbar"><i id="yb" style="background:#ffd93d"></i></div>
+    </div>
+    <div class="sl">
+      <div class="slTop"><span style="color:#aab4c8">加炭黑</span><b id="kv">0%</b></div>
+      <input type="range" id="k" min="0" max="100" step="1" value="0" oninput="update()">
+      <div class="pbar"><i id="kb" style="background:#8a97ad"></i></div>
+    </div>
+    <div class="sl" style="margin-bottom:0">
+      <div class="slTop"><span style="color:#fff">加白基</span><b id="wv">100%</b></div>
+      <input type="range" id="w" min="0" max="100" step="1" value="100" oninput="update()">
+      <div class="pbar"><i id="wb" style="background:#fff"></i></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">实时配方</div>
+    <div class="result" id="out"></div>
+  </div>
+
+  <div class="btns" style="grid-template-columns:1fr 1fr">
+    <button class="b1" onclick="autoMatch()">按样板自动配色</button>
+    <button class="b3" onclick="reset()">重置</button>
+  </div>
+  <div class="btns" style="grid-template-columns:1fr 1fr;margin-top:8px">
+    <button class="b5" onclick="save()">保存配方</button>
+    <button class="b6" onclick="clearAll()">清空记录</button>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <div class="label">已保存配方</div>
+    <div class="result" id="list">暂无记录</div>
+  </div>
+</div>
+<canvas id="canvas" style="display:none"></canvas>
+<script>
+const $=id=>document.getElementById(id);
+const ids=['r','y','k','w'];
+let stream=null,autoOn=true,lockL=false,lockR=false,raf=null;
+
+async function startCam(){
+  if(!navigator.mediaDevices?.getUserMedia){alert('浏览器不支持摄像头');return}
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false});
+    $('video').srcObject=stream;
+    $('btnStart').disabled=true;$('btnStop').disabled=false;$('btnAuto').disabled=false;
+    ['pL','pR','pU'].forEach(i=>$(i).disabled=false);
+    loop();
+  }catch(e){alert('摄像头开启失败：'+e.message)}
+}
+function stopCam(){
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  stream=null;if(raf)cancelAnimationFrame(raf);
+  $('video').srcObject=null;
+  $('btnStart').disabled=false;$('btnStop').disabled=true;$('btnAuto').disabled=true;
+  ['pL','pR','pU'].forEach(i=>$(i).disabled=true);
+}
+function toggleAuto(){autoOn=!autoOn;$('btnAuto').textContent='自动：'+(autoOn?'开':'关');$('btnAuto').className=autoOn?'b7':'b6'}
+function pick(s){if(s==='L'){lockL=true;$('lockL').style.display='block'}else{lockR=true;$('lockR').style.display='block'}}
+function unlock(){lockL=lockR=false;$('lockL').style.display='none';$('lockR').style.display='none'}
+function moveBox(){
+  const l=+$('posL').value,r=+$('posR').value;
+  $('boxL').style.left=l+'%';$('boxR').style.left=r+'%';$('divider').style.left=((l+r)/2)+'%';
+}
+function grabAt(pctX){
+  const v=$('video');if(!v.videoWidth)return null;
+  const c=$('canvas'),ctx=c.getContext('2d',{willReadFrequently:true});
+  c.width=v.videoWidth;c.height=v.videoHeight;ctx.drawImage(v,0,0,c.width,c.height);
+  const cx=Math.floor(c.width*pctX/100),cy=Math.floor(c.height/2),s=18;
+  const x=Math.max(0,Math.min(c.width-s,cx-s/2)),y=Math.max(0,Math.min(c.height-s,cy-s/2));
+  const d=ctx.getImageData(x,y,s,s).data;
+  let R=0,G=0,B=0,n=d.length/4;
+  for(let i=0;i<d.length;i+=4){R+=d[i];G+=d[i+1];B+=d[i+2]}
+  return[Math.round(R/n),Math.round(G/n),Math.round(B/n)];
+}
+const toHex=c=>'#'+c.map(x=>x.toString(16).padStart(2,'0')).join('');
+
+function loop(){
+  if(autoOn){
+    if(!lockL){const c=grabAt(+$('posL').value);if(c){const h=toHex(c);$('hexL').textContent=h.toUpperCase();$('hexL').dataset.c=h;$('swL').style.background=h;$('txtL').textContent=h.toUpperCase()}}
+    if(!lockR){const c=grabAt(+$('posR').value);if(c){const h=toHex(c);$('hexR').textContent=h.toUpperCase();$('hexR').dataset.c=h;$('swR').style.background=h;$('txtR').textContent=h.toUpperCase()}}
+    calcDE();analyzeMiss();
+  }
+  raf=requestAnimationFrame(loop);
+}
+
+const hex2rgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+function rgb2lab(r,g,b){
+  r/=255;g/=255;b/=255;
+  r=r>0.04045?Math.pow((r+0.055)/1.055,2.4):r/12.92;
+  g=g>0.04045?Math.pow((g+0.055)/1.055,2.4):g/12.92;
+  b=b>0.04045?Math.pow((b+0.055)/1.055,2.4):b/12.92;
+  let x=(r*0.4124+g*0.3576+b*0.1805)/0.95047,y=(r*0.2126+g*0.7152+b*0.0722),z=(r*0.0193+g*0.1192+b*0.9505)/1.08883;
+  const f=t=>t>0.008856?Math.pow(t,1/3):7.787*t+16/116;
+  x=f(x);y=f(y);z=f(z);
+  return[116*y-16,500*(x-y),200*(y-z)];
+}
+function deltaE(a,b){const A=rgb2lab(...hex2rgb(a)),B=rgb2lab(...hex2rgb(b));return Math.sqrt((A[0]-B[0])**2+(A[1]-B[1])**2+(A[2]-B[2])**2)}
+function calcDE(){
+  const a=$('hexL').dataset.c,b=$('hexR').dataset.c;if(!a||!b)return;
+  const de=deltaE(a,b);
+  $('de').textContent=de.toFixed(2);
+  $('de').style.color=de<3?'#4caf50':de<10?'#ffa726':'#ff5f5f';
+  $('debar').style.width=Math.min(100,de)+'%';
+}
+
+/* ===== 缺色分析 ===== */
+function analyzeMiss(){
+  const a=$('hexL').dataset.c,b=$('hexR').dataset.c;
+  if(!a||!b){$('miss').innerHTML='<span class="tag ok">等待取色…</span>';return}
+  const L=rgb2lab(...hex2rgb(a)),P=rgb2lab(...hex2rgb(b));
+  const dL=L[0]-P[0],da=L[1]-P[1],db=L[2]-P[2];
+  const tags=[];
+  const T=2.5;
+  if(da>T)tags.push('<span class="tag add">缺红 +'+da.toFixed(0)+'</span>');
+  else if(da<-T)tags.push('<span class="tag cut">红多 '+da.toFixed(0)+'</span>');
+  if(db>T)tags.push('<span class="tag add">缺黄 +'+db.toFixed(0)+'</span>');
+  else if(db<-T)tags.push('<span class="tag cut">黄多 '+db.toFixed(0)+'</span>');
+  if(dL<-T)tags.push('<span class="tag add">缺黑 +'+(-dL).toFixed(0)+'</span>');
+  else if(dL>T)tags.push('<span class="tag cut">白多 +'+dL.toFixed(0)+'</span>');
+  if(!tags.length)tags.push('<span class="tag ok">颜色基本一致</span>');
+  $('miss').innerHTML=tags.join('');
+}
+
+/* =====
+
+---
+需要我继续帮你补充配方自动保存、或自动配色后手动微调的功能吗？
+[[inline_action_reply_1]]
