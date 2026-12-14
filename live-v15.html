@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>工业调色实时参考系统</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#0a0e1a;color:#e8ecf5;min-height:100vh;padding-bottom:30px}
+.wrap{padding:10px}
+
+/* ===== 取景区 ===== */
+.camBox{position:relative;width:100%;height:420px;border-radius:16px;overflow:hidden;background:#000;touch-action:none}
+#video{width:100%;height:100%;object-fit:cover}
+.vline{position:absolute;top:0;bottom:0;width:3px;background:#ff3b30;
+left:50%;transform:translateX(-50%);pointer-events:none;box-shadow:0 0 8px rgba(255,59,48,.8);z-index:2}
+/* 可拖拽圆环 */
+.ring{position:absolute;width:96px;height:96px;border-radius:50%;
+border:4px solid #4ade80;z-index:5;touch-action:none;
+transform:translate(-50%,-50%);cursor:grab}
+.ring:active{cursor:grabbing;border-color:#fde047}
+.ring::after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.6)}
+.ringTag{position:absolute;transform:translateX(-50%);
+background:rgba(0,0,0,.75);color:#fff;font-size:13px;font-weight:700;
+padding:4px 12px;border-radius:8px;white-space:nowrap;pointer-events:none;z-index:6}
+.dragHint{position:absolute;bottom:10px;left:0;right:0;text-align:center;
+font-size:12px;color:#fde04d;text-shadow:0 1px 4px #000;z-index:6;pointer-events:none}
+
+/* ===== 蓝色结果卡 ===== */
+.panel{margin-top:12px;background:linear-gradient(160deg,#2563eb,#1e40af);
+border-radius:18px;padding:18px;position:relative}
+.panel h3{font-size:16px;font-weight:700;margin-bottom:14px}
+.close{position:absolute;top:16px;right:16px;width:30px;height:30px;border-radius:50%;
+background:#ef4444;border:none;color:#fff;font-size:16px;font-weight:700;line-height:1}
+.deBox{background:rgba(255,255,255,.14);border-radius:14px;padding:16px;margin-bottom:14px}
+.deBox .t{font-size:15px;color:#dbeafe;margin-bottom:4px}
+.deBox .n{font-size:42px;font-weight:800;line-height:1.1;letter-spacing:1px}
+.deBox .s{font-size:14px;color:#bfdbfe;margin-top:6px}
+
+/* ===== 方向滑块（带色块）===== */
+.dirBox{background:rgba(15,30,80,.45);border-radius:14px;padding:14px}
+.dirSl{margin-bottom:18px}
+.dirSl:last-child{margin-bottom:0}
+.dirTop{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+/* 滑块上方对应颜色色块 */
+.dirSw{width:34px;height:34px;border-radius:8px;flex-shrink:0;
+border:2px solid rgba(255,255,255,.35)}
+.dirTop .txt{flex:1;font-size:15px;font-weight:700}
+.dirTop b{font-size:17px;font-variant-numeric:tabular-nums;min-width:46px;text-align:right}
+.dirSl input[type=range]{width:100%;height:10px;-webkit-appearance:none;
+background:rgba(255,255,255,.2);border-radius:5px;outline:none}
+.dirSl input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;
+width:26px;height:26px;border-radius:50%;border:3px solid #fff}
+.warn{margin-top:14px;font-size:13px;color:#fcd34d;line-height:1.8}
+
+/* ===== 色块 ===== */
+.swRow{display:flex;gap:10px;margin-top:12px}
+.swCard{flex:1;background:#141a2b;border-radius:14px;padding:12px}
+.sw{height:76px;border-radius:10px;border:1px solid rgba(255,255,255,.15)}
+.swCard p{font-size:15px;margin-top:8px;font-variant-numeric:tabular-nums}
+.swCard small{display:block;font-size:14px;color:#94a3b8;margin-top:2px}
+
+/* ===== 按钮 ===== */
+.btnRow{display:flex;gap:10px;margin-top:12px}
+.btn{flex:1;border:none;border-radius:12px;padding:16px;font-size:17px;font-weight:700;color:#fff}
+.btn:active{transform:scale(.98)}
+.btnGo{background:#22c55e}
+.btnStop{background:#ef4444}
+.btnSub{background:#334155;font-size:15px;padding:13px}
+
+/* ===== 加料滑块 ===== */
+.card{background:#141a2b;border-radius:14px;padding:16px;margin-top:12px}
+.card h4{font-size:14px;color:#94a3b8;margin-bottom:12px}
+.sl{margin-bottom:18px}
+.sl:last-child{margin-bottom:0}
+.slTop{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.slTop span{font-size:15px;font-weight:700}
+.slTop b{font-size:17px;color:#7dd3fc;font-variant-numeric:tabular-nums;min-width:48px;text-align:right}
+input[type=range]{width:100%;height:10px;-webkit-appearance:none;background:#2a3550;border-radius:5px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#3b82f6;border:3px solid #fff}
+.track{height:12px;background:#2a3550;border-radius:6px;overflow:hidden;margin-top:8px}
+.track i{display:block;height:100%;width:0;transition:width .1s}
+.result{font-size:15px;line-height:2.1;color:#cbd5e1}
+.result em{color:#7dd3fc;font-style:normal;font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 取景：圆环可拖拽 -->
+  <div class="camBox" id="camBox">
+    <video id="video" autoplay playsinline muted></video>
+    <div class="vline"></div>
+    <div class="ring" id="ringL" style="left:26%;top:38%"></div>
+    <div class="ringTag" id="tagL" style="left:26%;top:calc(38% + 60px)">样板区</div>
+    <div class="ring" id="ringR" style="left:74%;top:38%"></div>
+    <div class="ringTag" id="tagR" style="left:74%;top:calc(38% + 60px)">调色区</div>
+    <div class="dragHint">按住绿圈拖动对准实物</div>
+  </div>
+
+  <!-- 蓝色结果面板 -->
+  <div class="panel" id="panel">
+    <h3>工业调色实时参考系统</h3>
+    <button class="close" onclick="togglePanel()">×</button>
+
+    <div class="deBox">
+      <div class="t">色差 ΔE00</div>
+      <div class="n" id="deNum">--</div>
+      <div class="s" id="deMsg">等待启动摄像头…</div>
+    </div>
+
+    <!-- 三条方向：滑块形式 + 上方对应颜色 -->
+    <div class="dirBox">
+      <div class="dirSl">
+        <div class="dirTop">
+          <div class="dirSw" id="sw1"></div>
+          <span class="txt" id="d1t">提亮 / 加白方向</span>
+          <b id="d1v">0%</b>
+        </div>
+        <input type="range" id="s1" min="0" max="100" step="1" value="0"
+          style="accent-color:#ffffff" oninput="dirSlide(1)">
+      </div>
+      <div class="dirSl">
+        <div class="dirTop">
+          <div class="dirSw" id="sw2"></div>
+          <span class="txt" id="d2t">偏绿，加红方向</span>
+          <b id="d2v">0%</b>
+        </div>
+        <input type="range" id="s2" min="0" max="100" step="1" value="0"
+          style="accent-color:#ff4d4d" oninput="dirSlide(2)">
+      </div>
+      <div class="dirSl">
+        <div class="dirTop">
+          <div class="dirSw" id="sw3"></div>
+          <span class="txt" id="d3t">偏蓝，加黄方向</span>
+          <b id="d3v">0%</b>
+        </div>
+        <input type="range" id="s3" min="0" max="100" step="1" value="0"
+          style="accent-color:#ffd400" oninput="dirSlide(3)">
+      </div>
+    </div>
+
+    <div class="warn">注意：手机摄像头只能做趋势参考，受光线、白平衡、反光、曝光影响较大；百分比不是精确加料量。</div>
+  </div>
+
+  <!-- 色块 -->
+  <div class="swRow">
+    <div class="swCard">
+      <div class="sw" id="swL"></div>
+      <p id="hexL">#------</p>
+      <small>样板色</small>
+    </div>
+    <div class="swCard">
+      <div class="sw" id="swR"></div>
+      <p id="hexR">#------</p>
+      <small>调色区</small>
+    </div>
+  </div>
+
+  <div class="btnRow">
+    <button class="btn btnGo" id="btnGo" onclick="startCam()">启动摄像头</button>
+    <button class="btn btnStop" id="btnStop" onclick="stopCam()" disabled>停止</button>
+  </div>
+  <div class="btnRow">
+    <button class="btn btnSub" id="btnLockL" onclick="lock('L')" disabled>左点=样板色</button>
+    <button class="btn btnSub" id="btnLockR" onclick="lock('R')" disabled>右点=调色区</button>
+  </div>
+
+  <!-- 加料滑块 -->
+  <div class="card">
+    <h4>加色比例（0-100 整数）</h4>
+    <div class="sl">
+      <div class="slTop"><span style="color:#f87171">加大红</span><b id="rv">0%</b></div>
+      <input type="range" id="r" min="0" max="100" step="1" value="0" oninput="update()">
+      <div class="track"><i id="rb" style="background:#f87171"></i></div>
+    </div>
+    <div class="sl">
+      <div class="slTop"><span style="color:#facc15">加中黄</span><b id="yv">0%</b></div>
+      <input type="range" id="y" min="0" max="100" step="1" value="0" oninput="update()">
+      <div class="track"><i id="yb" style="background:#facc15"></i></div>
+    </div>
+    <div class="sl">
+      <div class="slTop"><span style="color:#94a3b8">加炭黑</span><b id="kv">0%</b></div>
+      <input type="range" id="k" min="0" max="100" step="1" value="0" oninput="update()">
+      <div class="track"><i id="kb" style="background:#94a3b8"></i></div>
+    </div>
+    <div class="sl">
+      <div class="slTop"><span style="color:#fff">加白基</span><b id="wv">100%</b></div>
+      <input type="range" id="w" min="0" max="100" step="1" value="100" oninput="update()">
+      <div class="track"><i id="wb" style="background:#fff"></i></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h4>实时配方</h4>
+    <div class="result" id="out"></div>
+  </div>
+
+  <div class="btnRow">
+    <button class="btn btnSub" onclick="autoMatch()">按样板自动配色</button>
+    <button class="btn btnSub" onclick="reset()">重置</button>
+  </div>
+  <div class="btnRow">
+    <button class="btn btnSub" onclick="save()">保存配方</button>
+    <button class="btn btnSub" onclick="clearAll()">清空记录</button>
+  </div>
+
+  <div class="card">
+    <h4>已保存配方</h4>
+    <div class="result" id="list">暂无记录</div>
+  </div>
+</div>
+
+<canvas id="cv" style="display:none"></canvas>
+<script>
+const $=id=>document.getElementById(id);
+const ids=['r','y','k','w'];
+let stream=null,raf=null,lkL=false,lkR=false;
+// 圆环位置（百分比），取色时读取
+let posL={x:26,y:38},posR={x:74,y:38};
+
+/* ===== 圆环拖拽 ===== */
+function makeDraggable(ringEl,tagEl,posObj){
+  let dragging=false;
+  const box=$('camBox');
+  const start=e=>{
+    dragging=true;
+    ringEl.style.borderColor='#fde047';
+    e.preventDefault();
+  };
+  const move=e=>{
+    if(!dragging)return;
+    const rect=box.getBoundingClientRect();
+    const cx=(e.touches?e.touches[0].clientX:e.clientX)-rect.left;
+    const cy=(e.touches?e.touches[0].clientY:e.clientY)-rect.top;
+    let px=Math.max(0,Math.min(100,cx/rect.width*100));
+    let py=Math.max(0,Math.min(100,cy/rect.height*100));
+    posObj.x=px;posObj.y=py;
+    ringEl.style.left=px+'%';ringEl.style.top=py+'%';
+    tagEl.style.left=px+'%';tagEl.style.top='calc('+py+'% + 60px)';
+  };
+  const end=()=>{
+    if(!dragging)return;
+    dragging=false;
+    ringEl.style.borderColor='#4ade80';
+  };
+  ringEl.addEventListener('touchstart',start,{passive:false});
+  ringEl.addEventListener('touchmove',move,{passive:false});
+  ringEl.addEventListener('touchend',end);
+  ringEl.addEventListener('mousedown',start);
+  document.addEventListener('mousemove',move);
+  document.addEventListener('mouseup',end);
+}
+makeDraggable($('ringL'),$('tagL'),posL);
+makeDraggable($('ringR'),$('tagR'),posR);
+
+/* ===== 摄像头 ===== */
+async function startCam(){
+  if(!navigator.mediaDevices?.getUserMedia){alert('浏览器不支持摄像头');return}
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false});
+    $('video').srcObject=stream;
+    $('btnGo').disabled=true;$('btnStop').disabled=false;
+    $('btnLockL').disabled=false;$('btnLockR').disabled=false;
+    loop();
+  }catch(e){alert('摄像头开启失败：'+e.message+'\n请检查权限，并确认是 HTTPS 环境')}
+}
+function stopCam(){
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  stream=null;if(raf)cancelAnimationFrame(raf);
+  $('video').srcObject=null;
+  $('btnGo').disabled=false;$('btnStop').disabled=true;
+  $('btnLockL').disabled=true;$('btnLockR').disabled=true;
+}
+function togglePanel(){
+  const p=$('panel');
+  p.style.display=p.style.display==='none'?'block':'none';
+}
+function lock(s){
+  if(s==='L'){
+    lkL=!lkL;
+    $('btnLockL').textContent=lkL?'样板已锁定 ✓':'左点=样板色';
+    $('btnLockL').style.background=lkL?'#16a34a':'';
+  }else{
+    lkR=!lkR;
+    $('btnLockR').textContent=lkR?'调色已锁定 ✓':'右点=调色区';
+    $('btnLockR').style.background=lkR?'#16a34a':'';
+  }
+}
+
+/* ===== 取色：按圆环实际位置 ===== */
+function grabAt(px,py){
+  const v=$('video');if(!v.videoWidth)return null;
+  const c=$('cv'),ctx=c.getContext('2d',{willReadFrequently:true});
+  c.width=v.videoWidth;c.height=v.videoHeight;
+  ctx.drawImage(v,0,0,c.width,c.height);
+  const cx=Math.floor(c.width*px/100);
+  const cy=Math.floor(c.height*py/100);
+  const s=22;
+  const x=Math.max(0,Math.min(c.width-s,cx-s/2));
+  const y=Math.max(0,Math.min(c.height-s,cy-s/2));
+  const d=ctx.getImageData(x,y,s,s).data;
+  let R=0,G=0,B=0,n=d.length/4;
+  for(let i=0;i<d.length;i+=4){R+=d[i];G+=d[i+1];B+=d[i+2]}
+  return[Math.round(R/n),Math.round(G/n),Math.round(B/n)];
+}
+const toHex=c=>'#'+c.map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase();
+
+function loop(){
+  if(!lkL){
+    const c=grabAt(posL.x,posL.y);
+    if(c){const h=toHex(c);$('hexL').textContent=h;$('swL').style.background=h;$('hexL').dataset.c=h}
+  }
+  if(!lkR){
+    const c=grabAt(posR.x,posR.y);
+    if(c){const h=toHex(c);$('hexR').textContent=h;$('swR').style.background=h;$('hexR').dataset.c=h}
+  }
+  calc();
+  raf=requestAnimationFrame(loop);
+}
+
+/* ===== 色彩空间 ===== */
+const hex2rgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+function rgb2lab(r,g,b){
+  r/=255;g/=255;b/=255;
+  r=r>0.04045?Math.pow((r+0.055)/1.055,2.4):r/12.92;
+  g=g>0.04045?Math.pow((g+0.055)/1.055,2.4):g/12.92;
+  b=b>0.04045?Math.pow((b+0.055)/1.055,2.4):b/12.92;
+  let x=(r*0.4124+g*0.3576+b*0.1805)/0.95047;
+  let y=(r*0.2126+g*0.7152+b*0.0722);
+  let z=(r*0.0193+g*0.1192+b*0.9505)/1.08883;
+  const f=t=>t>0.008856?Math.pow(t,1/3):7.787*t+16/116;
+  x=f(x);y=f(y);z=f(z);
+  return[116*y-16,500*(x-y),200*(y-z)];
+}
+function dE00(l1,a1,b1,l2,a2,b2){
+  const rad=Math.PI/180,deg=180/Math.PI;
+  const C1=Math.sqrt(a1*a1+b1*b1),C2=Math.sqrt(a2*a2+b2*b2);
+  const Cb=(C1+C2)/2;
+  const G=0.5*(1-Math.sqrt(Math.pow(Cb,7)/(Math.pow(Cb,7)+Math.pow(25,7))));
+  const a1p=(1+G)*a1,a2p=(1+G)*a2;
+  const C1p=Math.sqrt(a1p*a1p+b1*b1),C2p=Math.sqrt(a2p*a2p+b2*b2);
+  let h1p=Math.atan2(b1,a1p)*deg;if(h1p<0)h1p+=360;
+  let h2p=Math.atan2(b2,a2p)*deg;if(h2p<0)h2p+=360;
+  const dLp=l2-l1,dCp=C2p-C1p;
+  let dhp=0;
+  if(C1p*C2p!==0){
+    dhp=h2p-h1p;
+    if(dhp>180)dhp-=360;else if(dhp<-180)dhp+=360;
+  }
+  const dHp=2*Math.sqrt(C1p*C2p)*Math.sin(dhp*rad/2);
+  const Lbp=(l1+l2)/2,Cbp=(C1p+C2p)/2;
+  let hbp;
+  if(C1p*C2p===0)hbp=h1p+h2p;
+  else{
+    hbp=h1p+h2p;
+    if(Math.abs(h1p-h2p)>180)hbp=(h1p+h2p+360)/2;else hbp/=2;
+  }
+  const T=1-0.17*Math.cos((hbp-30)*rad)+0.24*Math.cos(2*hbp*rad)
+        +0.32*Math.cos((3*hbp+6)*rad)-0.20*Math.cos((4*hbp-63)*rad);
+  const dTh=30*Math.exp(-Math.pow((hbp-275)/25,2));
+  const Rc=2*Math.sqrt(Math.pow(Cbp,7)/(Math.pow(Cbp,7)+Math.pow(25,7)));
+  const Sl=1+(0.015*Math.pow(Lbp-50,2))/Math.sqrt(20+Math.pow(Lbp-50,2));
+  const Sc=1+0.045*Cbp,Sh=1+0.015*Cbp*T;
+  const Rt=-Rc*Math.sin(2*dTh*rad);
+  return Math.sqrt(Math.pow(dLp/Sl,2)+Math.pow(dCp/Sc,2)+Math.pow(dHp/Sh,2)
+        +Rt*(dCp/Sc)*(dHp/Sh));
+}
+
+/* ===== 主计算：方向滑块 + 色块 ===== */
+function calc(){
+  const a=$('hexL').dataset.c,b=$('hexR').dataset.c;
+  if(!a||!b)return;
+  const A=rgb2lab(...hex2rgb(a)),B=rgb2lab(...hex2rgb(b));
+  const de=dE00(A[0],A[1],A[2],B[0],B[1],B[2]);
+  $('deNum').textContent=de.toFixed(2);
+  $('deNum').style.color=de<2?'#86efac':de<5?'#fde047':de<10?'#fb923c':'#f87171';
+  $('deMsg').textContent=de<1?'几乎一致，可交付':de<2?'差异极小，可接受':
+    de<5?'差异轻微，微调即可':de<10?'差异可见，需继续小试':'差异明显，需继续小试';
+
+  const dL=A[0]-B[0],da=A[1]-B[1],db=A[2]-B[2];
+  const scale=v=>Math.min(100,Math.round(Math.abs(v)*2));
+
+  // 方向1：明度
+  $('d1t').textContent=dL>=0?'提亮 / 加白方向':'压暗 / 加黑方向';
+  $('d1v').textContent=scale(dL)+'%';
+  $('s1').value=scale(dL);
+  $('sw1').style.background=dL>=0?'#ffffff':'#1a1a1a';
+  $('s1').style.accentColor=dL>=0?'#ffffff':'#666666';
+
+  // 方向2：红绿
+  $('d2t').textContent=da>=0?'偏绿，加红方向':'偏红，加绿方向';
+  $('d2v').textContent=scale(da)+'%';
+  $('s2').value=scale(da);
+  $('sw2').style.background=da>=0?'#ff4d4d':'#4ade80';
+  $('s2').style.accentColor=da>=0?'#ff4d4d':'#4ade80';
+
+  // 方向3：黄蓝
+  $('d3t').textContent=db>=0?'偏蓝，加黄方向':'偏黄，加蓝方向';
+  $('d3v').textContent=scale(db)+'%';
+  $('s3').value=scale(db);
+  $('sw3').style.background=db>=0?'#ffd400':'#4d94ff';
+  $('s3').style.accentColor=db>=0?'#ffd400':'#4d94ff';
+}
+
+/* 方向滑块手动拖动 → 同步到加料滑块 */
+function dirSlide(n){
+  const v=+$('s'+n).value;
+  $('d'+n+'v').textContent=v+'%';
+  if(n===1){
+    // 明度：正=加白，负=加黑
+    if(+$('s1').dataset.neg===1){$('k').value=v}
+    else{$('w').value=Math.max(0,100-v)}
+  }
+  if(n===2){
+    if(+$('s2').dataset.neg===1){$('y').value=Math.max(0,+$('y').value)}
+    else{$('r').value=v}
+  }
+  if(n===3){
+    if(+$('s3').dataset.neg===1){$('k').value=v}
+    else{$('y').value=v}
+  }
+  update();
+}
+
+/* ===== 加料滑块 ===== */
+function update(){
+  const v={};ids.forEach(i=>v[i]=+$[i].value);
+  const tot=v.r+v.y+v.k+v.w||1;
+  const p={};ids.forEach(i=>p[i]=v[i]/tot*100);
+  ids.forEach(i=>{
+    $(i+'v').textContent=Math.round(p[i])+'%';
+    $(i+'b').style.width=p[i]+'%';
+  });
+  $('out').innerHTML=
+   '大红: <em>'+Math.round(p.r)+'%</em> ('+v.r+'份) '+
+   '中黄: <em>'+Math.round(p.y)+'%</em> ('+v.y+'份) '+
+   '炭黑: <em>'+Math.round(p.k)+'%</em> ('+v.k+'份) '+
+   '白基: <em>'+Math.round(p.w)+'%</em> ('+v.w+'份) '+
+   '总份数: <em>'+tot+'</em>';
+}
+function autoMatch(){
+  const t=$('hexL').dataset.c;if(!t){alert('请先取样板色');return}
+  const[r,g,b]=hex2rgb(t);
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+  $('k').value=Math.round((1-mx/255)*100);
+  $('w').value=Math.round(mn/255*60);
+  $('r').value=r>g&&r>b?Math.round((r-mn)/(mx-mn||1)*100):Math.round((r-mn)/(mx-mn||1)*80);
+  $('y').value=g>=r&&g>=b?Math.round((g-mn)/(mx-mn||1)*100):Math.round((g-mn)/(mx-mn||1)*80);
+  update();
+}
+function reset(){ids.forEach(i=>$[i].value=0);$('w').value=100;update()}
+function save(){
+  const d=JSON.parse(localStorage.getItem('pf15')||'[]');
+  d.unshift({t:$('hexL').textContent||'#------',
+  r:$('r').value,y:$('y').value,k:$('k').value,w:$('w').value,
+  de:$('deNum').textContent,d:new Date().toLocaleString('zh-CN')});
+  localStorage.setItem('pf15',JSON.stringify(d.slice(0,20)));show();
+}
+function clearAll(){localStorage.removeItem('pf15');show()}
+function show(){
+  const d=JSON.parse(localStorage.getItem('pf15')||'[]');
+  $('list').innerHTML=d.length?d.map((x,i)=>
+   (i+1)+'. 样板<em>'+x.t+'</em> ΔE00='+x.de+'  红'+x.r+' 黄'+x.y+' 黑'+x.k+' 白'+x.w+'   '+x.d+'<hr>').join(''):'暂无记录';
+}
+update();show();
+</script>
+</body>
+</html>
