@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>工业调色系统 v9 - 摄像头取色</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#0f1420;color:#e8ecf5;min-height:100vh;padding-bottom:40px}
+.header{background:linear-gradient(135deg,#1e6fd9,#3b9dff);padding:14px;text-align:center;font-size:17px;font-weight:700;letter-spacing:2px;position:sticky;top:0;z-index:20}
+.wrap{padding:14px}
+.card{background:#1a2233;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+.label{font-size:13px;color:#8fa3c8;margin-bottom:8px}
+
+/* 摄像头区域 */
+.camBox{position:relative;width:100%;height:280px;border-radius:12px;overflow:hidden;background:#000}
+#video{width:100%;height:100%;object-fit:cover;transform:scaleX(1)}
+#video.flip{transform:scaleX(-1)}
+/* 中心取色准星 */
+.cross{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+width:56px;height:56px;border:3px solid #00ff88;border-radius:50%;
+box-shadow:0 0 0 2000px rgba(0,0,0,.35);pointer-events:none}
+.cross::after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+width:16px;height:16px;background:rgba(255,255,255,.85);border-radius:50%}
+.camTip{position:absolute;bottom:10px;left:0;right:0;text-align:center;font-size:12px;color:#fff;text-shadow:0 1px 3px #000}
+
+.row{display:flex;gap:10px;margin-top:12px}
+.row button{flex:1}
+button{border:none;border-radius:10px;padding:13px;font-size:14px;font-weight:700;color:#fff}
+button:active{transform:scale(.97)}
+.b1{background:#ff6b35}.b3{background:#3b9dff}.b5{background:#ffa726}.b6{background:#ef5350}
+.b7{background:#26a69a}
+
+.two{display:flex;gap:10px}
+.two>div{flex:1}
+.swatch{height:64px;border-radius:10px;border:1px solid #33405e}
+.hexTxt{font-size:12px;color:#7fd4ff;text-align:center;margin-top:6px;font-variant-numeric:tabular-nums}
+
+.delta{font-size:16px;font-weight:700;margin-bottom:8px}
+.delta span{color:#ff5f5f}
+.bar{height:10px;background:#2a3550;border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff4d4d,#ff2020);transition:width .15s}
+
+.row2{margin-bottom:16px}
+.rowTop{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.rowTop span{font-size:14px;font-weight:700}
+.rowTop b{font-size:15px;color:#7fd4ff;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:8px;-webkit-appearance:none;background:#2a3550;border-radius:4px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#3b9dff;border:2px solid #fff}
+.result{font-size:14px;line-height:2;color:#b8c7e0}
+.result em{color:#7fd4ff;font-style:normal;font-weight:700}
+.hint{font-size:12px;color:#ff9800;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="header">工业调色系统 v9</div>
+<div class="wrap">
+
+  <!-- 摄像头 -->
+  <div class="card">
+    <div class="label">摄像头实时取色（对准色板中心圆环）</div>
+    <div class="camBox">
+      <video id="video" autoplay playsinline muted></video>
+      <div class="cross"></div>
+      <div class="camTip" id="camTip">点击下方按钮开启摄像头</div>
+    </div>
+    <div class="row">
+      <button class="b3" id="btnStart" onclick="startCam()">开启摄像头</button>
+      <button class="b6" id="btnStop" onclick="stopCam()" disabled>关闭</button>
+      <button class="b7" onclick="flipCam()">翻转</button>
+    </div>
+    <div class="row">
+      <button class="b1" onclick="pickNow()">手动取色</button>
+      <button class="b5" id="btnAuto" onclick="toggleAuto()" disabled>自动取色：开</button>
+    </div>
+    <div style="height:10px"></div>
+    <div class="hint">提示：需在 HTTPS 环境下才能调用摄像头，GitHub Pages 默认已加密，可直接使用。光线尽量均匀，避免反光。</div>
+  </div>
+
+  <!-- 颜色对比 -->
+  <div class="card">
+    <div class="two">
+      <div><div class="label">摄像头取色</div><div class="swatch" id="picked"></div><div class="hexTxt" id="pickHex">--</div></div>
+      <div><div class="label">当前调配色</div><div class="swatch" id="mix"></div><div class="hexTxt" id="mixHex">--</div></div>
+    </div>
+  </div>
+
+  <!-- 色差 -->
+  <div class="card">
+    <div class="delta">色差 ΔE: <span id="de">0.00</span></div>
+    <div class="bar"><i id="debar"></i></div>
+    <div style="height:18px"></div>
+
+    <div class="row2">
+      <div class="rowTop"><span style="color:#ff6b6b">加大红</span><b id="rv">0.00%</b></div>
+      <input type="range" id="r" min="0" max="100" value="0" oninput="update()">
+    </div>
+    <div class="row2">
+      <div class="rowTop"><span style="color:#ffd93d">加中黄</span><b id="yv">0.00%</b></div>
+      <input type="range" id="y" min="0" max="100" value="0" oninput="update()">
+    </div>
+    <div class="row2">
+      <div class="rowTop"><span style="color:#aab4c8">加炭黑</span><b id="kv">0.00%</b></div>
+      <input type="range" id="k" min="0" max="100" value="0" oninput="update()">
+    </div>
+    <div class="row2" style="margin-bottom:0">
+      <div class="rowTop"><span style="color:#fff">加白基</span><b id="wv">100.00%</b></div>
+      <input type="range" id="w" min="0" max="100" value="100" oninput="update()">
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">实时配方</div>
+    <div class="result" id="out"></div>
+  </div>
+
+  <div class="row">
+    <button class="b1" onclick="autoMatch()">按取色自动配色</button>
+    <button class="b3" onclick="reset()">重置</button>
+  </div>
+  <div class="row">
+    <button class="b5" onclick="save()">保存配方</button>
+    <button class="b6" onclick="clearAll()">清空</button>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <div class="label">已保存配方</div>
+    <div class="result" id="list">暂无记录</div>
+  </div>
+
+</div>
+
+<canvas id="canvas" style="display:none"></canvas>
+
+<script>
+const $=id=>document.getElementById(id);
+const ids=['r','y','k','w'];
+let stream=null,autoOn=true,rafId=null;
+
+/* ========== 摄像头 ========== */
+async function startCam(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    alert('当前浏览器不支持摄像头，请用 Chrome / Safari 打开，并确认是 HTTPS 环境');return;
+  }
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},
+      audio:false
+    });
+    $('video').srcObject=stream;
+    $('camTip').textContent='';
+    $('btnStart').disabled=true;
+    $('btnStop').disabled=false;
+    $('btnAuto').disabled=false;
+    loop();
+  }catch(e){
+    alert('摄像头开启失败：'+e.message+'\n请检查浏览器权限设置');
+  }
+}
+function stopCam(){
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+  if(rafId)cancelAnimationFrame(rafId);
+  $('video').srcObject=null;
+  $('btnStart').disabled=false;
+  $('btnStop').disabled=true;
+  $('btnAuto').disabled=true;
+  $('camTip').textContent='摄像头已关闭';
+}
+function flipCam(){
+  const v=$('video');v.classList.toggle('flip');
+  const cur=stream&&stream.getVideoTracks()[0];
+  if(cur){
+    const cap=cur.getCapabilities&&cur.getCapabilities();
+    if(cap&&cap.facingMode){
+      const next=v.classList.contains('flip')?'user':'environment';
+      cur.applyConstraints({advanced:[{facingMode:next}]}).catch(()=>{});
+    }
+  }
+}
+function toggleAuto(){
+  autoOn=!autoOn;
+  $('btnAuto').textContent='自动取色：'+(autoOn?'开':'关');
+  $('btnAuto').className=autoOn?'b5':'b6';
+}
+
+/* ========== 取色核心 ========== */
+function pickNow(){
+  const v=$('video');
+  if(!v.videoWidth){alert('摄像头未开启');return;}
+  const c=$('canvas'),ctx=c.getContext('2d',{willReadFrequently:true});
+  c.width=v.videoWidth;c.height=v.videoHeight;
+  ctx.drawImage(v,0,0,c.width,c.height);
+  // 取中心区域 20x20 像素平均，减少噪点
+  const cx=Math.floor(c.width/2),cy=Math.floor(c.height/2);
+  const size=20;
+  const d=ctx.getImageData(cx-size/2,cy-size/2,size,size).data;
+  let R=0,G=0,B=0,n=d.length/4;
+  for(let i=0;i<d.length;i+=4){R+=d[i];G+=d[i+1];B+=d[i+2];}
+  R=Math.round(R/n);G=Math.round(G/n);B=Math.round(B/n);
+  const hex='#'+[R,G,B].map(x=>x.toString(16).padStart(2,'0')).join('');
+  $('picked').style.background=hex;
+  $('pickHex').textContent=hex.toUpperCase()+'  RGB('+R+','+G+','+B+')';
+  update();
+}
+function loop(){
+  if(autoOn)pickNow();
+  rafId=requestAnimationFrame(loop);
+}
+
+/* ========== 色彩计算 ========== */
+const hex2rgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+function rgb2lab(r,g,b){
+  r/=255;g/=255;b/=255;
+  r=r>0.04045?Math.pow((r+0.055)/1.055,2.4):r/12.92;
+  g=g>0.04045?Math.pow((g+0.055)/1.055,2.4):g/12.92;
+  b=b>0.04045?Math.pow((b+0.055)/1.055,2.4):b/12.92;
+  let x=(r*0.4124+g*0.3576+b*0.1805)/0.95047;
+  let y=(r*0.2126+g*0.7152+b*0.0722);
+  let z=(r*0.0193+g*0.1192+b*0.9505)/1.08883;
+  const f=t=>t>0.008856?Math.pow(t,1/3):7.787*t+16/116;
+  x=f(x);y=f(y);z=f(z);
+  return[116*y-16,500*(x-y),200*(y-z)];
+}
+function deltaE(a,b){
+  const A=rgb2lab(...hex2rgb(a)),B=rgb2lab(...hex2rgb(b));
+  return Math.sqrt((A[0]-B[0])**2+(A[1]-B[1])**2+(A[2]-B[2])**2);
+}
+function update(){
+  const v={};ids.forEach(i=>v[i]=+$[i].value);
+  const tot=v.r+v.y+v.k+v.w||1;
+  const p={};ids.forEach(i=>p[i]=v[i]/tot*100);
+  ids.forEach(i=>$(i+'v').textContent=p[i].toFixed(2)+'%');
+
+  let R=255*(p.w/100),G=255*(p.w/100),B=255*(p.w/100);
+  R=R*(1-p.r/100)+230*(p.r/100);G=G*(1-p.r/100)+30*(p.r/100);B=B*(1-p.r/100)+30*(p.r/100);
+  R=R*(1-p.y/100)+245*(p.y/100);G=G*(1-p.y/100)+200*(p.y/100);B=B*(1-p.y/100)+20*(p.y/100);
+  R=R*(1-p.k/100)+25*(p.k/100);G=G*(1-p.k/100)+25*(p.k/100);B=B*(1-p.k/100)+25*(p.k/100);
+  const hex='#'+[R,G,B].map(x=>Math.round(Math.max(0,Math.min(255,x))).toString(16).padStart(2,'0')).join('');
+  $('mix').style.background=hex;
+  $('mixHex').textContent=hex.toUpperCase();
+
+  const pk=$('pickHex').textContent.match(/#[0-9a-fA-F]{6}/);
+  if(pk){
+    const de=deltaE(hex,pk[0]);
+    $('de').textContent=de.toFixed(2);
+    $('de').style.color=de<3?'#4caf50':de<10?'#ffa726':'#ff5f5f';
+    $('debar').style.width=Math.min(100,de)+'%';
+  }
+  $('out').innerHTML=
+   '大红: <em>'+p.r.toFixed(2)+'%</em> ('+v.r+') '+
+   '中黄: <em>'+p.y.toFixed(2)+'%</em> ('+v.y+') '+
+   '炭黑: <em>'+p.k.toFixed(2)+'%</em> ('+v.k+') '+
+   '白基: <em>'+p.w.toFixed(2)+'%</em> ('+v.w+') '+
+   '总份数: <em>'+tot+'</em>';
+}
+function autoMatch(){
+  const pk=$('pickHex').textContent.match(/#[0-9a-fA-F]{6}/);
+  if(!pk){alert('请先取色');return;}
+  const[r,g,b]=hex2rgb(pk[0]);
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+  $('k').value=Math.round((1-mx/255)*100);
+  $('w').value=Math.round(mn/255*60);
+  $('r').value=r>g&&r>b?Math.round((r-mn)/(mx-mn||1)*100):Math.round((r-mn)/(mx-mn||1)*80);
+  $('y').value=g>=r&&g>=b?Math.round((g-mn)/(mx-mn||1)*100):Math.round((g-mn)/(mx-mn||1)*80);
+  update();
+}
+function reset(){ids.forEach(i=>$[i].value=0);$('w').value=100;update()}
+function save(){
+  const d=JSON.parse(localStorage.getItem('pf9')||'[]');
+  d.unshift({t:$('pickHex').textContent.split(' ')[0]||'#000000',
+  r:$('r').value,y:$('y').value,k:$('k').value,w:$('w').value,
+  de:$('de').textContent,d:new Date().toLocaleString('zh-CN')});
+  localStorage.setItem('pf9',JSON.stringify(d.slice(0,20)));show();
+}
+function clearAll(){localStorage.removeItem('pf9');show()}
+function show(){
+  const d=JSON.parse(localStorage.getItem('pf9')||'[]');
+  $('list').innerHTML=d.length?d.map((x,i)=>
+   (i+1)+'. 目标<em>'+x.t+'</em> ΔE='+x.de+'  红'+x.r+' 黄'+x.y+' 黑'+x.k+' 白'+x.w+'   '+x.d+'<hr>').join(''):'暂无记录';
+}
+$('picked').style.background='#333';
+update();show();
+</script>
+</body>
+</html>
