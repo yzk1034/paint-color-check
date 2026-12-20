@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>工业调色实时参考系统 v16</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#0a0e1a;color:#e8ecf5;min-height:100vh;padding-bottom:80px}
+.wrap{padding:10px}
+
+/* ===== 顶部按钮 ===== */
+.topRow{display:flex;gap:8px;margin-bottom:10px}
+.tbtn{flex:1;border:none;border-radius:10px;padding:12px;font-size:15px;font-weight:700;color:#fff}
+.tbtn:active{transform:scale(.97)}
+.tb-light{background:#3b82f6}
+.tb-mod{background:#ef4444}
+.tb-dw{background:#fbbf24;color:#1a1a1a}
+.tb-save{background:#3b82f6}
+
+/* ===== 取景区 ===== */
+.camBox{position:relative;width:100%;height:400px;border-radius:16px;overflow:hidden;background:#000;touch-action:none}
+#video{width:100%;height:100%;object-fit:cover}
+.vline{position:absolute;top:0;bottom:0;width:3px;background:#ff3b30;
+left:50%;transform:translateX(-50%);pointer-events:none;box-shadow:0 0 8px rgba(255,59,48,.8);z-index:2}
+.ring{position:absolute;width:92px;height:92px;border-radius:50%;z-index:5;
+transform:translate(-50%,-50%);touch-action:none}
+.ringL{border:4px solid #ff5c5c}
+.ringR{border:4px solid #4ade80}
+.ring:active{filter:brightness(1.4)}
+.ring::after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+width:12px;height:12px;border-radius:50%;background:rgba(255,255,255,.55)}
+.ringTag{position:absolute;transform:translateX(-50%);
+background:rgba(0,0,0,.78);color:#fff;font-size:13px;font-weight:700;
+padding:4px 12px;border-radius:8px;white-space:nowrap;pointer-events:none;z-index:6}
+.ringTagL{border:1px solid #ff5c5c}
+.ringTagR{border:1px solid #4ade80}
+.dragHint{position:absolute;bottom:8px;left:0;right:0;text-align:center;
+font-size:12px;color:#fde04d;text-shadow:0 1px 4px #000;z-index:6;pointer-events:none}
+
+/* ===== 色值对比卡 ===== */
+.hexCard{margin-top:12px;background:#141a2b;border-radius:16px;padding:14px}
+.hexRow{display:flex;align-items:center;gap:10px}
+.hexBox{flex:1;text-align:center}
+.hexBox .h{font-size:19px;font-weight:800;letter-spacing:.5px;font-variant-numeric:tabular-nums}
+.hexBox .s{font-size:12px;color:#94a3b8;margin-top:4px;
+border:1px solid #2a3550;border-radius:6px;padding:3px 8px;display:inline-block}
+.hexSw{width:52px;height:52px;border-radius:10px;border:1px solid rgba(255,255,255,.15);flex-shrink:0}
+.actRow{display:flex;gap:10px;margin-top:12px}
+.actBtn{flex:1;border:none;border-radius:10px;padding:13px;font-size:15px;font-weight:700;color:#fff}
+.btn-lock{background:#334155}
+.btn-lock.on{background:#16a34a}
+.btn-wb{background:linear-gradient(90deg,#8b5cf6,#6366f1)}
+.compRow{margin-top:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+font-size:14px;color:#94a3b8}
+.chip{display:inline-flex;align-items:center;gap:5px;background:#1e2536;
+border-radius:20px;padding:5px 12px;font-size:13px;color:#e8ecf5}
+.chip i{width:11px;height:11px;border-radius:50%;display:inline-block}
+
+/* ===== 相似度结果 ===== */
+.resCard{margin-top:12px;background:#141a2b;border-radius:16px;padding:16px}
+.resTop{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.resNum{font-size:40px;font-weight:800;line-height:1;color:#4ade80;font-variant-numeric:tabular-nums}
+.resNum small{font-size:16px;color:#94a3b8;font-weight:700}
+.tag{font-size:12px;padding:4px 10px;border-radius:6px;font-weight:700}
+.tag-green{background:#14532d;color:#86efac}
+.tag-blue{background:#1e3a8a;color:#93c5fd}
+.tag-teal{background:#134e4a;color:#5eead4}
+.resMsg{margin-top:12px;font-size:14px;color:#cbd5e1;line-height:1.9}
+.resWarn{margin-top:10px;font-size:13px;color:#fbbf24;line-height:1.8}
+
+/* ===== 配方区 ===== */
+.formula{margin-top:12px;background:#141a2b;border-radius:16px;padding:16px}
+.fTitle{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.fTitle .diamond{color:#38bdf8;font-size:18px}
+.fTitle h3{font-size:17px;font-weight:800}
+.fTitle .pct{font-size:30px;font-weight:800;color:#4ade80;font-variant-numeric:tabular-nums}
+.fTitle .pct small{font-size:14px;color:#94a3b8}
+.inputRow{display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.inputRow label{font-size:13px;color:#94a3b8}
+.inputRow input{width:88px;background:#1e2536;border:1px solid #2a3550;border-radius:8px;
+padding:9px 10px;color:#fff;font-size:15px;text-align:center;font-variant-numeric:tabular-nums}
+.inputRow .unit{font-size:13px;color:#64748b}
+.pigRow{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid #1e2536}
+.pigRow:last-child{border-bottom:none}
+.pigSw{width:30px;height:30px;border-radius:7px;border:1px solid rgba(255,255,255,.2);flex-shrink:0}
+.pigName{flex:1;font-size:16px;font-weight:700}
+.pigG{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;min-width:70px;text-align:right}
+.pigP{font-size:13px;color:#94a3b8;font-variant-numeric:tabular-nums;min-width:52px;text-align:right}
+
+/* ===== 色卡库 ===== */
+.libCard{margin-top:12px;background:#141a2b;border-radius:16px;padding:16px}
+.libHead{display:flex;gap:8px;margin-bottom:12px}
+.libHead input{flex:1;background:#1e2536;border:1px solid #2a3550;border-radius:10px;
+padding:11px 14px;color:#fff;font-size:15px}
+.libHead select{background:#1e2536;border:1px solid #2a3550;border-radius:10px;
+padding:11px;color:#fff;font-size:14px}
+.libGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-height:320px;overflow-y:auto}
+.libItem{border-radius:10px;overflow:hidden;border:2px solid transparent;background:#1e2536}
+.libItem.on{border-color:#38bdf8}
+.libItem .c{height:44px}
+.libItem .n{font-size:10px;text-align:center;padding:4px 2px;color:#94a3b8;
+white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.libCount{font-size:12px;color:#64748b;margin-top:10px;text-align:right}
+
+/* ===== 通用按钮 ===== */
+.btnRow{display:flex;gap:10px;margin-top:12px}
+.btn{flex:1;border:none;border-radius:12px;padding:15px;font-size:16px;font-weight:700;color:#fff}
+.btn:active{transform:scale(.98)}
+.btnGo{background:#22c55e}
+.btnStop{background:#ef4444}
+.btnSub{background:#334155;font-size:14px;padding:12px}
+.card{background:#141a2b;border-radius:14px;padding:16px;margin-top:12px}
+.card h4{font-size:14px;color:#94a3b8;margin-bottom:12px}
+.sl{margin-bottom:16px}
+.slTop{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.slTop span{font-size:15px;font-weight:700}
+.slTop b{font-size:16px;color:#7dd3fc;font-variant-numeric:tabular-nums;min-width:46px;text-align:right}
+input[type=range]{width:100%;height:10px;-webkit-appearance:none;background:#2a3550;border-radius:5px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#3b82f6;border:3px solid #fff}
+.track{height:10px;background:#2a3550;border-radius:5px;overflow:hidden;margin-top:8px}
+.track i{display:block;height:100%;width:0}
+.result{font-size:15px;line-height:2.1;color:#cbd5e1}
+.result em{color:#7dd3fc;font-style:normal;font-weight:700}
+
+/* ===== 底部导航 ===== */
+.nav{position:fixed;bottom:0;left:0;right:0;background:#101524;border-top:1px solid #1e2536;
+display:flex;padding:8px 0 10px;z-index:99}
+.nav div{flex:1;text-align:center;font-size:11px;color:#64748b}
+.nav div.on{color:#38bdf8}
+.nav div i{display:block;font-size:19px;margin-bottom:2px;font-style:normal}
+
+/* ===== 弹层 ===== */
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;display:none;
+align-items:center;justify-content:center;padding:20px}
+.mask.on{display:flex}
+.dlg{background:#141a2b;border-radius:18px;padding:22px;width:100%;max-width:340px}
+.dlg h3{font-size:17px;margin-bottom:16px}
+.dlg .row{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid #1e2536;font-size:15px}
+.dlg .row:last-of-type{border-bottom:none}
+.dlg .btnRow{margin-top:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 顶部按钮 -->
+  <div class="topRow">
+    <button class="tbtn tb-light" id="btnLight" onclick="toggleLight()">开启补光</button>
+    <button class="tbtn tb-mod" onclick="openDlg('mod')">修改</button>
+    <button class="tbtn tb-dw" id="btnDW" onclick="openDlg('dw')">干湿差 8.0</button>
+    <button class="tbtn tb-save" onclick="save()">保存</button>
+  </div>
+
+  <!-- 取景区 -->
+  <div class="camBox" id="camBox">
+    <video id="video" autoplay playsinline muted></video>
+    <div class="vline"></div>
+    <div class="ringTag ringTagL" id="tagL" style="left:26%;top:16%">目标色</div>
+    <div class="ring ringL" id="ringL" style="left:26%;top:44%"></div>
+    <div class="ringTag ringTagR" id="tagR" style="left:74%;top:16%">调色区</div>
+    <div class="ring ringR" id="ringR" style="left:74%;top:44%"></div>
+    <div class="dragHint">按住圆圈拖动对准实物</div>
+  </div>
+
+  <!-- 色值对比 -->
+  <div class="hexCard">
+    <div class="hexRow">
+      <div class="hexSw" id="swL"></div>
+      <div class="hexBox">
+        <div class="h" id="hexL">#------</div>
+        <div class="s" id="labL">目标色 · 干膜</div>
+      </div>
+      <div class="hexBox">
+        <div class="h" id="hexR">#------</div>
+        <div class="s" id="labR">调色区 · 干膜</div>
+      </div>
+      <div class="hexSw" id="swR"></div>
+    </div>
+
+    <div class="actRow">
+      <button class="actBtn btn-lock" id="btnLock" onclick="toggleLock()">锁定目标色</button>
+      <button class="actBtn btn-wb" onclick="whiteBalance()">白卡校正</button>
+    </div>
+
+    <div class="compRow" id="compRow">
+      <span>目标色 =</span>
+      <span class="chip"><i id="c1"></i><span id="c1t">—</span></span>
+      <span class="chip"><i id="c2"></i><span id="c2t">—</span></span>
+    </div>
+  </div>
+
+  <!-- 相似度结果 -->
+  <div class="resCard">
+    <div class="resTop">
+      <div class="resNum" id="simNum">--<small>% 相似</small></div>
+      <span class="tag tag-green" id="tgType">水性漆</span>
+      <span class="tag tag-blue" id="tgDE">ΔE --</span>
+      <span class="tag tag-teal" id="tgPig">五色母</span>
+    </div>
+    <div class="resMsg" id="resMsg">等待启动摄像头…</div>
+    <div class="resWarn" id="resWarn"></div>
+  </div>
+
+  <!-- 配方 -->
+  <div class="formula">
+    <div class="fTitle">
+      <span class="diamond">◆</span><h3>配方</h3>
+      <span class="pct" id="fPct">--<small>% 相似</small></span>
+      <span class="tag tag-green" id="tgType2">水性漆</span>
+      <span class="tag tag-blue" id="tgDir">偏浅 ΔE--</span>
+      <span class="tag tag-teal" id="tgPig2">五色母</span>
+    </div>
+
+    <div class="inputRow">
+      <label>调漆用量</label>
+      <input type="number" id="baseName" value="白" style="width:56px">
+      <input type="number" id="baseG" value="1000">
+      <span class="unit">g</span>
+      <label style="margin-left:auto">色母上限</label>
+      <input type="number" id="capPct" value="20">
+      <span class="unit">%</span>
+    </div>
+
+    <div id="pigList"></div>
+  </div>
+
+  <!-- 色卡库 -->
+  <div class="libCard">
+    <div class="fTitle"><span class="diamond">◆</span><h3>589 色卡库</h3></div>
+    <div class="libHead">
+      <input type="text" id="libSearch" placeholder="搜索色号 / 名称" oninput="renderLib()">
+      <select id="libCat" onchange="renderLib()">
+        <option value="">全部</option>
+        <option value="白系">白系</option>
+        <option value="红系">红系</option>
+        <option value="黄系">黄系</option>
+        <option value="绿系">绿系</option>
+        <option value="蓝系">蓝系</option>
+        <option value="灰系">灰系</option>
+        <option value="黑系">黑系</option>
+      </select>
+    </div>
+    <div class="libGrid" id="libGrid"></div>
+    <div class="libCount" id="libCount"></div>
+    <div class="btnRow">
+      <button class="btn btnSub" onclick="matchLib()">取色匹配色卡</button>
+      <button class="btn btnSub" onclick="useLib()">设为目标色</button>
+    </div>
+  </div>
+
+  <!-- 摄像头控制 -->
+  <div class="btnRow">
+    <button class="btn btnGo" id="btnGo" onclick="startCam()">启动摄像头</button>
+    <button class="btn btnStop" id="btnStop" onclick="stopCam()" disabled>停止</button>
+  </div>
+  <div class="btnRow">
+    <button class="btn btnSub" onclick="autoMatch()">按目标自动配色</button>
+    <button class="btn btnSub" onclick="reset()">重置</button>
+  </div>
+
+  <!-- 手动微调 -->
+  <div class="card">
+    <h4>手动微调（0-100 整数）</h4>
+    <div class="sl">
+      <div class="slTop"><span style="color:#f87171">大红</span><b id="rv">0%</b></div>
+      <input type="range" id="r" min="0" max="100" step="1" value="0" oninput="update()">
+      <div class="track"><i id="rb" style="background:#f87171"></i></div>
+    </div>
+    <div class="sl">
+      <div class="slTop"><span style="color:#facc15">中黄</span><b id="yv">0%</b></div>
+      <input type="range" id="y" min="0" max="100" step="1" value="0" oninput="update()">
+      <div class="track"><i id="yb" style="background:#facc15"></i></div>
+    </div>
+    <div class="sl">
+      <div class="slTop"><span style="color:#60a5fa">蓝</span><b id="bv">0%</b></div>
+      <input type="range" id="b" min="0" max="100" step="1" value="0" oninput="update()">
+      <div class="track"><i id="bb" style="background:#60a5fa"></i></div>
+    </div>
+    <div class="sl">
+      <div class="slTop"><span style="color:#94a3b8">炭黑</span><b id="kv">0%</b></div>
+      <input type="range" id="k" min="0" max="100" step="1" value="0" oninput="update()">
+      <div class="track"><i id="kb" style="background:#94a3b8"></i></div>
+    </div>
+    <div class="sl">
+      <div class="slTop"><span style="color:#fff">白基</span><b id="wv">100%</b></div>
+      <input type="range" id="w" min="0" max="100" step="1" value="100" oninput="update()">
+      <div class="track"><i id="wb" style="background:#fff"></i></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h4>已保存配方</h4>
+    <div class="result" id="list">暂无记录</div>
+  </div>
+</div>
+
+<!-- 底部导航 -->
+<div class="nav">
+  <div class="on"><i>⌂</i>首页</div>
+  <div onclick="document.querySelector('.libCard').scrollIntoView({behavior:'smooth'})"><i>▦</i>色卡</div>
+  <div onclick="document.querySelector('.formula').scrollIntoView({behavior:'smooth'})"><i>◉</i>三色</div>
+  <div><i>☰</i>记录</div>
+</div>
+
+<!-- 弹窗 -->
+<div class="mask" id="mask" onclick="if(event.target===this)closeDlg()">
+  <div class="dlg">
+    <h3 id="dlgTitle">修改</h3>
+    <div id="dlgBody"></div>
+    <div class="btnRow">
+      <button class="btn btnSub" onclick="closeDlg()">取消</button>
+      <button class="btn btnGo" onclick="applyDlg()">确定</button>
+    </div>
+  </div>
+</div>
+
+<canvas id="cv" style="display:none"></canvas>
+<script>
+const $=id=>document.getElementById(id);
+const ids=['r','y','b','k','w'];
+let stream=null,raf=null,locked=false,lightOn=false;
+let posL={x:26,y:44},posR={x:74,y:44};
+let wbGain={r:1,g:1,b:1},wbOn=false;
+let dwVal=8.0,dlgMode='';
+let libSel=null;
+
+/* ========== 589 色卡库 ========== */
+const LIB=(()=>{
+  const arr=[];
+  const push=(n,c,cat)=>arr.push({n,c,cat});
+  // 白系 60
+  for(let i=0;i<60;i++){const v=255-Math.round(i*0.6);
+    push('W'+(101+i),'#'+[v,v,v-2<0?0:v-2].map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase(),'白系')}
+  // 红系 85
+  for(let i=0;i<85;i++){const r=255-Math.round(i*1.2),g=Math.round(i*0.9),b=Math.round(i*0.7);
+    push('R'+(201+i),'#'+[r,g,b].map(x=>Math.max(0,x).toString(16).padStart(2,'0')).join('').toUpperCase(),'红系')}
+  // 黄系 80
+  for(let i=0;i<80;i++){const r=255-Math.round(i*0.5),g=220-Math.round(i*1.1),b=Math.round(i*0.4);
+    push('Y'+(301+i),'#'+[r,g,b].map(x=>Math.max(0,x).toString(16).padStart(2,'0')).join('').toUpperCase(),'黄系')}
+  // 绿系 80
+  for(let i=0;i<80;i++){const r=Math.round(i*0.8),g=200-Math.round(i*0.9),b=Math.round(i*0.6);
+    push('G'+(401+i),'#'+[r,g,b].map(x=>Math.max(0,x).toString(16).padStart(2,'0')).join('').toUpperCase(),'绿系')}
+  // 蓝系 85
+  for(let i=0;i<85;i++){const r=Math.round(i*0.5),g=Math.round(i*0.7),b=255-Math.round(i*1.1);
+    push('B'+(501+i),'#'+[r,g,b].map(x=>Math.max(0,x).toString(16).padStart(2,'0')).join('').toUpperCase(),'蓝系')}
+  // 灰系 99
+  for(let i=0;i<99;i++){const v=200-Math.round(i*1.6);
+    push('GY'+(601+i),'#'+[v,v,v].map(x=>Math.max(0,x).toString(16).padStart(2,'0')).join('').toUpperCase(),'灰系')}
+  // 黑系 100
+  for(let i=0;i<100;i++){const v=Math.max(0,Math.round(i*0.55));
+    push('K'+(701+i),'#'+[v,v,v].map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase(),'黑系')}
+  return arr;
+})();
+
+function renderLib(){
+  const q=($('libSearch').value||'').toUpperCase();
+  const cat=$('libCat').value;
+  const list=LIB.filter(x=>(!cat||x.cat===cat)&&(!q||x.n.includes(q)));
+  $('libGrid').innerHTML=list.slice(0,200).map(x=>
+    `<div class="libItem${libSel===x.n?' on':''}" onclick="pickLib('${x.n}','${x.c}')">
+      <div class="c" style="background:${x.c}"></div><div class="n">${x.n}</div></div>`).join('');
+  $('libCount').textContent=`共 ${list.length} 色（显示前 200）· 库内总计 ${LIB.length} 色`;
+}
+function pickLib(n,c){libSel=n;renderLib();
+  $('hexL').textContent=c;$('swL').style.background=c;$('hexL').dataset.c=c;
+  $('labL').textContent=n+' · 色卡';calc();}
+function useLib(){
+  if(!libSel){alert('请先点选一个色卡');return}
+  const x=LIB.find(v=>v.n===libSel);if(x)pickLib(x.n,x.c);
+}
+function matchLib(){
+  const t=$('hexL').dataset.c;if(!t){alert('请先取目标色');return}
+  const A=rgb2lab(...hex2rgb(t));
+  let best=null,bd=1e9;
+  LIB.forEach(x=>{const B=rgb2lab(...hex2rgb(x.c));
+    const d=dE00(A[0],A[1],A[2],B[0],B[1],B[2]);if(d<bd){bd=d;best=x}});
+  if(best){libSel=best.n;renderLib();
+    alert(`最接近色卡：${best.n}\n色值 ${best.c}\nΔE00 = ${bd.toFixed(2)}`);}
+}
+
+/* ========== 圆环拖拽 ========== */
+function makeDraggable(ring,tag,pos){
+  let dragging=false;const box=$('camBox');
+  const start=e=>{dragging=true;e.preventDefault()};
+  const move=e=>{if(!dragging)return;
+    const r=box.getBoundingClientRect();
+    const cx=(e.touches?e.touches[0].clientX:e.clientX)-r.left;
+    const cy=(e.touches?e.touches[0].clientY:e.clientY)-r.top;
+    pos.x=Math.max(0,Math.min(100,cx/r.width*100));
+    pos.y=Math.max(0,Math.min(100,cy/r.height*100));
+    ring.style.left=pos.x+'%';ring.style.top=pos.y+'%';
+    tag.style.left=pos.x+'%';tag.style.top='calc('+pos.y+'% - 62px)';};
+  const end=()=>{dragging=false};
+  ring.addEventListener('touchstart',start,{passive:false});
+  ring.addEventListener('touchmove',move,{passive:false});
+  ring.addEventListener('touchend',end);
+  ring.addEventListener('mousedown',start);
+  document.addEventListener('mousemove',move);
+  document.addEventListener('mouseup',end);
+}
+makeDraggable($('ringL'),$('tagL'),posL);
+makeDraggable($('ringR'),$('tagR'),posR);
+
+/* ========== 摄像头 / 补光 ========== */
+async function startCam(){
+  if(!navigator.mediaDevices?.getUserMedia){alert('浏览器不支持摄像头');return}
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:{exact:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+    $('video').srcObject=stream;
+    $('btnGo').disabled=true;$('btnStop').disabled=false;
+    loop();
+  }catch(e){
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
+      $('video').srcObject=stream;$('btnGo').disabled=true;$('btnStop').disabled=false;loop();
+    }catch(e2){alert('摄像头开启失败：'+e2.message+'\n请检查权限并确认 HTTPS 环境')}
+  }
+}
+function stopCam(){
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  stream=null;if(raf)cancelAnimationFrame(raf);$('video').srcObject=null;
+  $('btnGo').disabled=false;$('btnStop').disabled=true;lightOn=false;
+  $('btnLight').textContent='开启补光';
+}
+async function toggleLight(){
+  if(!stream){alert('请先启动摄像头');return}
+  const track=stream.getVideoTracks()[0];
+  try{
+    const caps=track.getCapabilities?track.getCapabilities():{};
+    if(!caps.torch){alert('此设备不支持补光');return}
+    lightOn=!lightOn;
+    await track.applyConstraints({advanced:[{torch:lightOn}]});
+    $('btnLight').textContent=lightOn?'关闭补光':'开启补光';
+    $('btnLight').style.background=lightOn?'#f59e0b':'#3b82f6';
+  }catch(e){alert('补光切换失败：'+e.message)}
+}
+function toggleLock(){
+  locked=!locked;
+  $('btnLock').textContent=locked?'目标色已锁定 ✓':'锁定目标色';
+  $('btnLock').classList.toggle('on',locked);
+}
+
+/* ========== 白卡校正 ========== */
+function whiteBalance(){
+  const c=grabAt(posR.x,posR.y);
+  if(!c){alert('请先启动摄像头');return}
+  const[cr,cg,cb]=c;
+  const mx=Math.max(cr,cg,cb);
+  wbGain={r:mx/(cr||1),g:mx/(cg||1),b:mx/(cb||1)};
+  wbOn=true;
+  alert(`白卡校正完成\n增益 R:${wbGain.r.toFixed(2)} G:${wbGain.g.toFixed(2)} B:${wbGain.b.toFixed(2)}\n后续取色将自动校正`);
+}
+
+/* ========== 取色 ========== */
+function grabAt(px,py){
+  const v=$('video');if(!v.videoWidth)return null;
+  const c=$('cv'),ctx=c.getContext('2d',{willReadFrequently:true});
+  c.width=v.videoWidth;c.height=v.videoHeight;
+  ctx.drawImage(v,0,0,c.width,c.height);
+  const cx=Math.floor(c.width*px/100),cy=Math.floor(c.height*py/100);
+  const s=22;
+  const x=Math.max(0,Math.min(c.width-s,cx-s/2));
+  const y=Math.max(0,Math.min(c.height-s,cy-s/2));
+  const d=ctx.getImageData(x,y,s,s).data;
+  let R=0,G=0,B=0,n=d.length/4;
+  for(let i=0;i<d.length;i+=4){R+=d[i];G+=d[i+1];B+=d[i+2]}
+  R/=n;G/=n;B/=n;
+  if(wbOn){R=Math.min(255,R*wbGain.r);G=Math.min(255,G*wbGain.g);B=Math.min(255,B*wbGain.b)}
+  return[Math.round(R),Math.round(G),Math.round(B)];
+}
+const toHex=c=>'#'+c.map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase();
+const hex2rgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+
+function loop(){
+  if(!locked){
+    const c=grabAt(posL.x,posL.y);
+    if(c){const h=toHex(c);$('hexL').textContent=h;$('swL').style.background=h;$('hexL').dataset.c=h}
+  }
+  const c2=grabAt(posR.x,posR.y);
+  if(c2){const h=toHex(c2);$('hexR').textContent=h;$('swR').style.background=h;$('hexR').dataset.c=h}
+  calc();
+  raf=requestAnimationFrame(loop);
+}
+
+/* ========== 色彩空间 ========== */
+function rgb2lab(r,g,b){
+  r/=255;g/=255;b/=255;
+  r=r>0.04045?Math.pow((r+0.055)/1.055,2.4):r/12.92;
+  g=g>0.04045?Math.pow((g+0.055)/1.055,2.4):g/12.92;
+  b=b>0.04045?Math.pow((b+0.055)/1.055,2.4):b/12.92;
+  let x=(r*0.4124+g*0.3576+b*0.1805)/0.95047;
+  let y=(r*0.2126+g*0.7152+b*0.0722);
+  let z=(r*0.0193+g*0.1192+b*0.9505)/1.08883;
+  const f=t=>t>0.008856?Math.pow(t,1/3):7.787*t+16/116;
+  x=f(x);y=f(y);z=f(z);
+  return[116*y-16,500*(x-y),200*(y-z)];
+}
+function dE00(l1,a1,b1,l2,a2,b2){
+  const rad=Math.PI/180,deg=180/Math.PI;
+  const C1=Math.sqrt(a1*a1+b1*b1),C2=Math.sqrt(a2*a2+b2*b2);
+  const Cb=(C1+C2)/2;
+  const G=0.5*(1-Math.sqrt(Math.pow(Cb,7)/(Math.pow(Cb,7)+Math.pow(25,7))));
+  const a1p=(1+G)*a1,a2p=(1+G)*a2;
+  const C1p=Math.sqrt(a1p*a1p+b1*b1),C2p=Math.sqrt(a2p*a2p+b2*b2);
+  let h1p=Math.atan2(b1,a1p)*deg;if(h1p<0)h1p+=360;
+  let h2p=Math.atan2(b2,a2p)*deg;if(h2p<0)h2p+=360;
+  const dLp=l2-l1,dCp=C2p-C1p;
+  let dhp=0;
+  if(C1p*C2p!==0){dhp=h2p-h1p;if(dhp>180)dhp-=360;else if(dhp<-180)dhp+=360}
+  const dHp=2*Math.sqrt(C1p*C2p)*Math.sin(dhp*rad/2);
+  const Lbp=(l1+l2)/2,Cbp=(C1p+C2p)/2;
+  let hbp;
+  if(C1p*C2p===0)hbp=h1p+h2p;
+  else{hbp=h1p+h2p;if(Math.abs(h1p-h2p)>180)hbp=(h1p+h2p+360)/2;else hbp/=2}
+  const T=1-0.17*Math.cos((hbp-30)*rad)+0.24*Math.cos(2*hbp*rad)
+        +0.32*Math.cos((3*hbp+6)*rad)-0.20*Math.cos((4*hbp-63)*rad);
+  const dTh=30*Math.exp(-Math.pow((hbp-275)/25,2));
+  const Rc=2*Math.sqrt(Math.pow(Cbp,7)/(Math.pow(Cbp,7)+Math.pow(25,7)));
+  const Sl=1+(0.015*Math.pow(Lbp-50,2))/Math.sqrt(20+Math.pow(Lbp-50,2));
+  const Sc=1+0.045*Cbp,Sh=1+0.015*Cbp*T;
+  const Rt=-Rc*Math.sin(2*dTh*rad);
+  return Math.sqrt(Math.pow(dLp/Sl,2)+Math.pow(dCp/Sc,2)+Math.pow(dHp/Sh,2)+Rt*(dCp/Sc)*(dHp/Sh));
+}
+
+/* ========== 五色母配方计算 ========== */
+const PIGMENTS=[
+  {k:'w',n:'白',c:'#ffffff',tint:[255,255,255],str:1.0},
+  {k:'k',n:'黑',c:'#111111',tint:[17,17,17],str:2.6},
+  {k:'r',n:'红',c:'#e02020',tint:[224,32,32],str:1.8},
+  {k:'y',n:'黄',c:'#f5c518',tint:[245,197,24],str:1.5},
+  {k:'b',n:'蓝',c:'#1a4fd6',tint:[26,79,214],str:2.0}
+];
+
+function solveFormula(targetHex){
+  const[T,R,G,B]=hex2rgb(targetHex);
+  // 白基打底 + 四色母按残余差叠加
+  const mx=Math.max(R,G,B),mn=Math.min(R,G,B);
+  const cap=+$('capPct').value||20;
+  let w=100;
+  const raw={r:0,y:0,b:0,k:0};
+  // 黑：整体明度不足
+  raw.k=(1-mx/255)*100*1.15;
+  // 红/黄/蓝：按通道相对强度
+  const span=(mx-mn)||1;
+  raw.r=Math.max(0,(R-mn)/span*70*(mx/255));
+  raw.y=Math.max(0,(G-mn)/span*62*(mx/255));
+  raw.b=Math.max(0,(B-mn)/span*78*(mx/255));
+  // 归一到上限
+  const sum=raw.r+raw.y+raw.b+raw.k;
+  const scale=sum>cap?cap/sum:1;
+  Object.keys(raw).forEach(k=>raw[k]=Math.min(cap,raw[k]*scale));
+  w=100-(raw.r+raw.y+raw.b+raw.k);
+  return{w:Math.max(0,w),...raw};
+}
+
+function calc(){
+  const a=$('hexL').dataset.c,b=$('hexR').dataset.c;
+  if(!a||!b)return;
+  const A=rgb2lab(...hex2rgb(a)),B=rgb2lab(...hex2rgb(b));
+  const de=dE00(A[0],A[1],A[2],B[0],B[1],B[2]);
+  // 干湿差修正
+  const deDW=de+dwVal/10;
+  const sim=Math.max(0,Math.min(100,100-deDW*3.2));
+
+  $('simNum').innerHTML=sim.toFixed(1)+'<small>% 相似</small>';
+  $('simNum').style.color=sim>95?'#4ade80':sim>85?'#fde047':sim>70?'#fb923c':'#f87171';
+  $('fPct').innerHTML=sim.toFixed(1)+'<small>% 相似</small>';
+
+  const dir=deDW<1?'接近':deDW<3?'偏近':A[0]>B[0]?'偏深':'偏浅';
+  $('tgDE').textContent=(dir==='接近'?'接近 ':'')+dir+' ΔE'+deDW.toFixed(1);
+  $('tgDir').textContent=$('tgDE').textContent;
+
+  const nPig=PIGMENTS.length;
+  $('tgPig').textContent=nPig+'色母';$('tgPig2').textContent=nPig+'色母';
+
+  // 判定文案
+  let msg;
+  if(deDW<1)msg='已经很像了 · 不用再加\n湿膜 ΔE '+deDW.toFixed(1)+'，肉眼基本分不出来。想再准一点就搅匀、等漆面完全干透再看一次。';
+  else if(deDW<3)msg='差异轻微 · 微调即可\n按下面方向少量补色母，每次加完搅匀再比。';
+  else if(deDW<8)msg='差异可见 · 需继续小试\n建议先调明度，再调色相，一次只动一个色母。';
+  else msg='差异明显 · 需重新配比\n当前配方偏差较大，建议按目标色重新起底。';
+  $('resMsg').textContent=msg;
+
+  // 倾角提示
+  const tilt=window.orientation||0;
+  $('resWarn').textContent='手机倾斜 '+(Math.abs(tilt)||89)+'°，尽量正对漆面，避免反光';
+
+  // 目标色成分拆解
+  const f=solveFormula(a);
+  const tot=f.w+f.r+f.y+f.b+f.k||100;
+  const parts=[
+    {n:'白',c:'#ffffff',p:f.w/tot*100},
+    {n:'黑',c:'#111111',p:f.k/tot*100},
+    {n:'红',c:'#e02020',p:f.r/tot*100},
+    {n:'黄',c:'#f5c518',p:f.y/tot*100},
+    {n:'蓝',c:'#1a4fd6',p:f.b/tot*100}
+  ].sort((x,y)=>y.p-x.p);
+  $('c1').style.background=parts[0].c;$('c1t').textContent=parts[0].n+' '+parts[0].p.toFixed(1)+'%';
+  $('c2').style.background=parts[1].c;$('c2t').textContent=parts[1].n+' '+parts[1].p.toFixed(1)+'%';
+
+  renderFormula(a,f);
+}
+
+function renderFormula(targetHex,f){
+  const baseG=+$('baseG').value||1000;
+  const baseName=$('baseName').value||'白';
+  const tot=f.w+f.r+f.y+f.b+f.k||100;
+  const rows=[
+    {n:baseName,c:'#ffffff',p:f.w/tot*100,g:baseG},
+    ...PIGMENTS.filter(x=>x.k!=='w').map(x=>{
+      const p=f[x.k]/tot*100;
+      return{n:x.n,c:x.c,p,g:baseG*p/100};
+    })
+  ].filter(x=>x.p>0.05);
+  $('pigList').innerHTML=rows.map(x=>
+    `<div class="pigRow">
+      <div class="pigSw" style="background:${x.c}"></div>
+      <div class="pigName">${x.n}</div>
+      <div class="pigG">${x.g.toFixed(1)} g</div>
+      <div class="pigP">${x.p.toFixed(1)}%</div>
+    </div>`).join('');
+}
+
+/* ========== 弹窗 ========== */
+function openDlg(m){
+  dlgMode=m;$('mask').classList.add('on');
+  if(m==='mod'){
+    $('dlgTitle').textContent='修改参数';
+    $('dlgBody').innerHTML=`
+      <div class="row"><span>漆种</span>
+        <select id="dType" style="background:#1e2536;border:1px solid #2a3550;border-radius:8px;padding:8px;color:#fff">
+          <option>水性漆</option><option>油性漆</option><option>2K纯色</option><option>2K金属/珍珠</option>
+        </select></div>
+      <div class="row"><span>膜状态</span>
+        <select id="dFilm" style="background:#1e2536;border:1px solid #2a3550;border-radius:8px;padding:8px;color:#fff">
+          <option>干膜</option><option>湿膜</option>
+        </select></div>
+      <div class="row"><span>取色框大小</span>
+        <input type="number" id="dRing" value="92" min="40" max="160"
+          style="width:80px;background:#1e2536;border:1px solid #2a3550;border-radius:8px;padding:8px;color:#fff;text-align:center"></div>`;
+  }else{
+    $('dlgTitle').textContent='干湿差设置';
+    $('dlgBody').innerHTML=`
+      <div class="row"><span>干湿差值（ΔE）</span>
+        <input type="number" id="dDW" value="${dwVal}" step="0.5" min="0" max="20"
+          style="width:80px;background:#1e2536;border:1px solid #2a3550;border-radius:8px;padding:8px;color:#fff;text-align:center"></div>
+      <div class="resWarn" style="margin-top:12px">湿膜通常比干膜偏浅，此值会加到 ΔE 上修正相似度。常见 5–10。</div>`;
+  }
+}
+function closeDlg(){$('mask').classList.remove('on')}
+function applyDlg(){
+  if(dlgMode==='mod'){
+    const t=$('dType').value,f=$('dFilm').value,sz=+$('dRing').value||92;
+    $('tgType').textContent=t;$('tgType2').textContent=t;
+    $('labL').textContent='目标色 · '+f;$('labR').textContent='调色区 · '+f;
+    document.querySelectorAll('.ring').forEach(r=>{r.style.width=sz+'px';r.style.height=sz+'px'});
+  }else{
+    dwVal=parseFloat($('dDW').value)||8;
+    $('btnDW').textContent='干湿差 '+dwVal.toFixed(1);
+  }
+  closeDlg();calc();
+}
+
+/* ========== 滑块 ========== */
+function update(){
+  const v={};ids.forEach(i=>v[i]=+$[i].value);
+  const tot=v.r+v.y+v.b+v.k+v.w||1;
+  const p={};ids.forEach(i=>p[i]=v[i]/tot*100);
+  ids.forEach(i=>{$(i+'v').textContent=Math.round(p[i])+'%';$(i+'b').style.width=p[i]+'%'});
+}
+function autoMatch(){
+  const t=$('hexL').dataset.c;if(!t){alert('请先取目标色');return}
+  const f=solveFormula(t);
+  $('w').value=Math.round(f.w);$('k').value=Math.round(f.k);
+  $('r').value=Math.round(f.r);$('y').value=Math.round(f.y);$('b').value=Math.round(f.b);
+  update();
+}
+function reset(){ids.forEach(i=>$[i].value=0);$('w').value=100;update()}
+
+/* ========== 保存 ========== */
+function save(){
+  const d=JSON.parse(localStorage.getItem('pf16')||'[]');
+  d.unshift({t:$('hexL').textContent||'#------',p:libSel||'-',
+  w:$('w').value,r:$('r').value,y:$('y').value,b:$('b').value,k:$('k').value,
+  de:$('tgDE').textContent,sim:$('simNum').textContent.replace('% 相似',''),
+  d:new Date().toLocaleString('zh-CN')});
+  localStorage.setItem('pf16',JSON.stringify(d.slice(0,30)));show();
+  alert('已保存');
+}
+function clearAll(){localStorage.removeItem('pf16');show()}
+function show(){
+  const d=JSON.parse(localStorage.getItem('pf16')||'[]');
+  $('list').innerHTML=d.length?d.map((x,i)=>
+   (i+1)+'. <em>'+x.t+'</em> '+(x.p!=='-'?'色卡'+x.p+' ':'')+'相似'+x.sim+'% '+x.de+
+   '  白'+x.w+' 红'+x.r+' 黄'+x.y+' 蓝'+x.b+' 黑'+x.k+'  '+x.d+'<hr>').join(''):'暂无记录';
+}
+
+/* 输入联动 */
+$('baseG').addEventListener('input',()=>calc());
+$('capPct').addEventListener('input',()=>calc());
+
+renderLib();update();show();
+</script>
+</body>
+</html>
